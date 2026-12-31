@@ -16,7 +16,13 @@ func respond(to transcript: String) async -> String {
         Trace.note(.jarvis, "Just for fun", "Built in, so it's instant and doesn't use Claude")
         return await Stage.shared.play(trick)
     }
+    if mine == nil, config.tricks, let scene = Scenes.shared.asked(transcript) {
+        Trace.note(.jarvis, "Playing one again", explained(.fun(scene)) + "\nDone here, so it doesn't use Claude")
+        Scenes.shared.played(scene, keep: false)
+        return await Stage.shared.play(scene)
+    }
     if mine == nil, config.tricks, let scene = parseFresh(transcript, seed: .random(in: 0..<1_000_000)) {
+        Scenes.shared.played(scene, keep: false)
         Trace.note(.jarvis, "Made something up", explained(.fun(scene)) + "\nDone here, so it doesn't use Claude")
         return await Stage.shared.play(scene)
     }

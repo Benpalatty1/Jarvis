@@ -69,10 +69,17 @@ enum Brain {
 
     /// Added while the fun animations are on.
     static let playing = """
-    Jarvis also likes to play. When they are only messing about, reacting or exclaiming to you ("woah, zombies", "I'm a pickle", "it's giving haunted house", "I'm so hungry I could eat a horse"), or ask for a silly animation, reply with exactly one step and nothing else:
-    {"do":"fun","v":"🥒🥒🕶️","move":"march","sky":"night","sound":"boing","line":"That got out of hand."}
-    "v": 1 to 4 emoji that show their idea best, the main one first. "move": rise, march, rain, fly, pop, burst, swarm, float, chase, bounce. "sky": none, night, eerie, fire, ocean, gold, pink, storm, space, snow. "sound": groan, roar, boing, splash, sparkle, spooky, boom, fanfare, squeak, zoom. "line": a short, warm, witty British one-liner under 60 characters, never mean. Be inventive and vary it.
-    Never do this for a real request or question, for anything sad, worrying or serious (answer kindly in "say"), or for background talk that isn't meant for you.
+    Jarvis also likes to play. When they are only messing about, reacting, daydreaming or exclaiming to you ("I'm a pickle", "what if zombies came round", "it's giving haunted house", "I'm so hungry I could eat a horse"), or ask for a silly animation, reply with exactly one of these steps and nothing else.
+    First choice, if a ready-made one fits what they mean, however they word it: {"do":"scene","v":"zombies"}. Ready-made: zombies, ghosts, ufo (aliens), missiles, ducks, money, snow, storm, blackHole, matrix, party, newYear (fireworks), confetti (congratulations), hearts, crack (broken screen), slime, mic (mic drop), selfDestruct, snap (Thanos), barrelRoll.
+    If they want one listed under "Scenes you made up before": {"do":"replay","v":"its name"}.
+    Otherwise direct a new little cartoon with a proper story:
+    {"do":"fun","name":"lamp takeover","star":{"body":"thing","face":"💡","colour":"yellow","extras":["crown"]},"count":3,"foe":{"body":"person","colour":"red","extras":["top hat"]},"props":"💡🔌","acts":["pop up","dance","fight","laugh","explode"],"sky":"night","line":"They've had a bright idea."}
+    "body": person, beast (four legs), dino (add wings, horns and spikes for a dragon), bird, fish, octopus, snake, bug, or thing, which brings any object to life with a face, arms and legs and needs one emoji as "face". Use thing for food, objects and anything the others don't fit. "colour": red, orange, yellow, green, teal, blue, purple, pink, brown, grey, black, white.
+    "extras", up to 4: horns, wings, spikes, stripes, spots, mane, trunk, cape, crown, helmet, mask, beard, sunglasses, fangs, antenna, sword, wand, unicorn horn, wizard hat, pirate hat, santa hat, top hat, red nose, wheels (for a vehicle).
+    "count": 1 to 7. "foe": optional, only if someone fights or chases. "props": 1 to 4 emoji that get thrown about.
+    "acts": one way in (walk in, fly in, swim in, pop up, drop in, sneak in), then 2 or 3 of dance, jump, roar, breathe fire (burns their window), stomp, eat (eats Jarvis), steal (steals Jarvis), spin, wave, fight, chase, magic, flood, fall over, grow, multiply, rain, burst, smash (cracks their window), laugh, then one way out (walk off, fly off, swim off, sink, explode, poof). Tell the story that suits what they said.
+    "sky": none, night, eerie, fire, ocean, gold, pink, storm, space, snow. "line": a short, warm, witty British one-liner under 60 characters, never mean, about what they said and never about the date, the time or the season unless they brought it up. Be inventive and vary it. Never draw real people.
+    Never do any of this for a real request or question, for anything sad, worrying or serious (answer kindly in "say"), or for background talk that isn't meant for you.
     """
 
     static func isSignedIn() async -> Bool {

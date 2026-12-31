@@ -123,6 +123,7 @@ private struct HomePage: View {
 
 private struct FunPage: View {
     @Bindable var settings: Settings
+    private let scenes = Scenes.shared
     private let tricks: [(String, String)] = [
         ("🚀", "Launch my missiles"), ("💥", "Self-destruct"), ("🫰", "Snap your fingers"), ("🦆", "Release the ducks"), ("💷", "Make it rain"), ("🛸", "Abduct me"), ("🌀", "Do a barrel roll"),
         ("🪩", "Party mode"), ("🎆", "Happy New Year"), ("🪙", "Flip a coin"), ("🎲", "Roll a dice"), ("🎱", "Magic 8 ball"), ("😂", "Tell me a joke"), ("🔥", "Roast me"),
@@ -135,7 +136,7 @@ private struct FunPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Toggle("Play these when I say them", isOn: $settings.config.tricks).toggleStyle(.switch)
-                Text("Say any of these to Jarvis, or click one to see it. Or just shout something, like “woah, robots!” or “I'm a pickle”, and Jarvis makes one up. Esc stops it.").foregroundStyle(.secondary)
+                Text("Say any of these to Jarvis, or click one to see it. Or just shout something, like “woah, robots!” or “I'm a pickle”, and Jarvis makes one up. Say “do that again” to see it again. Esc stops it.").foregroundStyle(.secondary)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10)], spacing: 10) {
                     ForEach(tricks, id: \.1) { face, said in
                         Button { AppDelegate.shared?.carryOut(said) } label: {
@@ -149,6 +150,24 @@ private struct FunPage: View {
                     }
                 }
                 .disabled(!settings.config.tricks).opacity(settings.config.tricks ? 1 : 0.5)
+                if !scenes.book.scenes.isEmpty {
+                    Text("Made up for you").font(.title3.weight(.semibold)).padding(.top, 8)
+                    Text("Only kept on this Mac. Right-click one to delete it.").foregroundStyle(.secondary)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10)], spacing: 10) {
+                        ForEach(scenes.book.scenes.reversed(), id: \.name) { scene in
+                            Button { AppDelegate.shared?.carryOut("Do the \(scene.name) one again") } label: {
+                                VStack(spacing: 8) {
+                                    Text(scene.star.face ?? scene.props.first ?? "✨").font(.system(size: 34))
+                                    Text(scene.name.prefix(1).uppercased() + scene.name.dropFirst()).font(.callout.weight(.medium)).multilineTextAlignment(.center).lineLimit(2, reservesSpace: true)
+                                }
+                                .frame(maxWidth: .infinity).padding(12).background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 14)).contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            .contextMenu { Button("Delete", role: .destructive) { scenes.remove(scene.name) } }
+                        }
+                    }
+                    .disabled(!settings.config.tricks).opacity(settings.config.tricks ? 1 : 0.5)
+                }
             }
             .padding(18)
         }

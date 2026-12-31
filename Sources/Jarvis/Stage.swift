@@ -30,7 +30,7 @@ final class Stage {
         Report.answered = true
         let isDrawn = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         // The result isn't used, because the made-up scene is drawn instead.
-        await show(isDrawn ? Scene(result: TrickResult(.hearts, seed: 0), heard: Bubble.shared.heard, fresh: fresh) : nil, for: isDrawn ? Fresh.length : 0) { Soundtrack.samples(for: fresh) }
+        await show(isDrawn ? Scene(result: TrickResult(.hearts, seed: 0), heard: Bubble.shared.heard, fresh: fresh) : nil, for: isDrawn ? fresh.length : 0) { Soundtrack.samples(for: fresh) }
         return fresh.say
     }
 
@@ -65,12 +65,25 @@ final class Stage {
         var scene = scene
         scene.top = screen.frame.maxY - screen.visibleFrame.maxY + 10
         scene.middle = screen.visibleFrame.midX - screen.frame.minX
+        scene.window = Self.frontWindow(on: screen)
         let start = Date()
         panel.contentView = NSHostingView(rootView: TimelineView(.animation) { SceneView(scene: scene, time: $0.date.timeIntervalSince(start)) })
         panel.setFrame(screen.frame, display: true)
         panel.orderFrontRegardless()
         window = panel
         Bubble.shared.isOnStage = true
+    }
+
+    /// The biggest ordinary window belonging to the app in front. Only its position is looked at.
+    private static func frontWindow(on screen: NSScreen) -> CGRect? {
+        guard let app = NSWorkspace.shared.frontmostApplication?.processIdentifier, let first = NSScreen.screens.first else { return nil }
+        let listed = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[CFString: Any]] ?? []
+        let frames = listed.compactMap { info -> CGRect? in
+            guard info[kCGWindowOwnerPID] as? pid_t == app, info[kCGWindowLayer] as? Int == 0, let bounds = info[kCGWindowBounds] as? NSDictionary else { return nil }
+            return CGRect(dictionaryRepresentation: bounds)
+        }
+        // Windows are measured from the top left of the first screen.
+        return frames.max { $0.width * $0.height < $1.width * $1.height }?.offsetBy(dx: -screen.frame.minX, dy: screen.frame.maxY - first.frame.maxY)
     }
 
     private func close() {
@@ -99,8 +112,10 @@ struct SceneView: View {
 /// Everything needed to draw one animation.
 struct Scene {
     var result: TrickResult, heard: String, fresh: Fresh? = nil
-    var length: Double { fresh == nil ? result.trick.length : Fresh.length }
+    var length: Double { fresh?.length ?? result.trick.length }
     var top = 34.0, middle = 0.0
+    /// Where the window in front is, from the top left of the screen.
+    var window: CGRect? = nil
 
     /// What the rectangle says at each moment.
     func words(at t: Double) -> String {

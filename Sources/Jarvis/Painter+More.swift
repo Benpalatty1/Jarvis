@@ -335,83 +335,7 @@ extension Painter {
 
     // MARK: Made up on the spot
 
-    func fresh(_ scene: Fresh) {
-        sky(scene.sky)
-        // Drawn big once, then shrunk, so they stay sharp.
-        let faces = scene.cast.map { context.resolve(Text($0).font(.system(size: 130))) }, k = scene.seed % 997
-        func draw(_ i: Int, _ p: CGPoint, _ big: Double, angle: Double = 0, flip: Bool = false, opacity: Double = 1, exactly: Bool = false) {
-            guard big > 2, opacity > 0 else { return }
-            var c = moved(p, angle: angle, scale: big / 118, opacity: opacity)
-            if flip { c.scaleBy(x: -1, y: 1) }
-            // The main character turns up more than anyone else.
-            let extras = faces.count - 1, who = extras == 0 ? 0 : extras == 1 ? (i % 3 == 2 ? 1 : 0) : (i % 2 == 0 ? 0 : 1 + i / 2 % extras)
-            c.draw(faces[exactly ? i % faces.count : who], at: .zero)
-        }
-        let out = 1 - smooth(part(length - 0.8, length))
-        var bounce = 0.0
-        switch scene.move {
-        case .rise:
-            for i in 0..<13 {
-                let start = 0.2 + chance(i, k) * 1.3, big = 130 + 120 * chance(i, k + 1), up = spring(part(start, start + 1.4) * 1.3) * out
-                draw(i, CGPoint(x: (Double(i) * 5).truncatingRemainder(dividingBy: 13) / 12 * W * 0.92 + W * 0.04, y: H + big * 0.7 - up * big * 1.12 + sin(t * 4 + Double(i)) * 9), big, angle: sin(t * 3.4 + Double(i)) * 0.16)
-            }
-        case .march:
-            for i in 0..<13 {
-                let big = 105 + 75 * chance(i, k), row = Double(i % 3), speed = W / (3 + 0.5 * chance(i, k + 1)), x = W + 120 + Double(i) * W * 0.09 - t * speed * 1.12
-                draw(i, CGPoint(x: x, y: H * (0.6 + 0.15 * row) - abs(sin(t * 7 + Double(i))) * 34), big, angle: sin(t * 7 + Double(i)) * 0.13)
-            }
-        case .rain:
-            for i in 0..<64 {
-                let y = -100 + (t - chance(i, k) * 3.1) * (H / 2) * (0.8 + 0.5 * chance(i, k + 1))
-                if y > -100 { draw(i, CGPoint(x: chance(i, k + 2) * W, y: y), 48 + 66 * chance(i, k + 3), angle: t * 2.4 * (chance(i, k + 4) - 0.5) * 2) }
-            }
-        case .fly:
-            for i in 0..<13 {
-                let x = part(0.15 + chance(i, k) * 2, 2.9 + chance(i, k) * 2.2), wave = sin(x * 8 + Double(i))
-                if x > 0, x < 1 { draw(i, CGPoint(x: mix(W + 130, -130, x), y: H * (0.17 + 0.6 * chance(i, k + 1)) + wave * 75), 95 + 95 * chance(i, k + 2), angle: cos(x * 8 + Double(i)) * 0.25) }
-            }
-        case .pop:
-            for i in 0..<26 {
-                let start = 0.15 + Double(i) * 0.15, big = 90 + 115 * chance(i, k + 2)
-                draw(i, CGPoint(x: W * (0.06 + 0.88 * chance(i, k)), y: H * (0.2 + 0.7 * chance(i, k + 1))), big * spring(part(start, start + 1.1) * 1.1) * (1 - pow(part(start + 1.2, start + 1.5), 2)), angle: sin(t * 8 + Double(i)) * 0.15)
-            }
-        case .burst:
-            for i in 0..<84 {
-                let age = t - 0.25 - Double(i / 14) * 0.65
-                guard age > 0 else { continue }
-                if i % 14 == 0 { glow(home, 260, .yellow, 0.6 * (1 - clamp(age / 0.3))); bounce = max(bounce, 1 - clamp(age / 0.35)) }
-                draw(i, CGPoint(x: home.x + (chance(i, k) - 0.5) * 1500 * age, y: home.y + (60 - 330 * chance(i, k + 1)) * age + 420 * age * age), (60 + 70 * chance(i, k + 2)) * clamp(age / 0.2), angle: age * 5 * (chance(i, k + 3) - 0.5))
-            }
-        case .swarm:
-            for i in 0..<30 {
-                let far = (0.1 + 0.34 * chance(i, k)) * spring(part(Double(i) * 0.03, 1.5 + Double(i) * 0.03)) * (1 + 2.6 * pow(part(4.3, 5.4), 2)), a = chance(i, k + 1) * 2 * .pi + t * (1.4 + 1.3 * chance(i, k + 2))
-                draw(i, CGPoint(x: W / 2 + cos(a) * far * W, y: H * 0.53 + sin(a) * far * H * 1.1 + sin(t * 6 + Double(i)) * 10), 58 + 58 * chance(i, k + 3), angle: sin(t * 5 + Double(i)) * 0.2, flip: sin(a) < 0)
-            }
-        case .float:
-            for i in 0..<30 {
-                let y = H + 90 - (t - chance(i, k) * 2.4) * H * (0.28 + 0.2 * chance(i, k + 1))
-                if y < H + 90 { draw(i, CGPoint(x: chance(i, k + 2) * W + sin(t * 1.7 + Double(i)) * 42, y: y), 62 + 86 * chance(i, k + 3), angle: sin(t * 1.7 + Double(i)) * 0.2, opacity: out) }
-            }
-        case .chase:
-            // Everyone else runs across, then back the other way, with the main character after them.
-            for lap in 0..<3 {
-                let from = Double(lap) * 1.7, y = H * [0.72, 0.36, 0.62][lap], way = lap % 2 == 0 ? -1.0 : 1
-                for i in 0..<6 {
-                    let x = (t - from - (i == 0 ? 0.92 : Double(i) * 0.13)) / 1.75
-                    guard x > 0, x < 1.05 else { continue }
-                    draw(i == 0 ? 0 : 1 + (i % max(faces.count - 1, 1)), CGPoint(x: way < 0 ? mix(W + 120, -140, x) : mix(-120, W + 140, x), y: y - abs(sin(t * 11 + Double(i))) * 30), i == 0 ? 175 : 105, angle: sin(t * 11 + Double(i)) * 0.12, flip: way > 0, exactly: true)
-                }
-            }
-        case .bounce:
-            for i in 0..<17 {
-                let start = chance(i, k) * 1.3, age = max(t - start, 0), big = 85 + 80 * chance(i, k + 1), hop = abs(cos(age * (3.1 + chance(i, k + 2)))) * exp(-age * 0.13)
-                if t > start { draw(i, CGPoint(x: W * (0.05 + 0.9 * chance(i, k + 3)) + (chance(i, k + 4) - 0.5) * 90 * age, y: H - big * 0.5 - hop * H * (0.45 + 0.35 * chance(i, k + 5)) - (1 - clamp(age / 0.4)) * H * 0.7 + (1 - out) * big * 1.4), big, angle: sin(age * 3 + Double(i)) * 0.3) }
-            }
-        }
-        place(CGPoint(x: home.x, y: home.y + 8 * bounce), scale: 1 + 0.14 * bounce + 0.06 * sin(part(0, 0.4) * .pi))
-    }
-
-    private func sky(_ sky: Fresh.Sky) {
+    func sky(_ sky: Fresh.Sky) {
         let bottom = CGPoint(x: W / 2, y: H)
         func wash(_ top: Color, _ low: Color) { context.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(Gradient(colors: [top.opacity(fade), low.opacity(fade)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: H))) }
         switch sky {
@@ -436,7 +360,7 @@ extension Painter {
     }
 }
 
-private extension GraphicsContext {
+extension GraphicsContext {
     /// Light and dark lines side by side, like the edge of broken glass.
     func translateCrack(_ lines: Path, _ strength: Double) {
         stroke(lines.offsetBy(dx: 1.8, dy: 1.8), with: .color(.black.opacity(0.5 * strength)), lineWidth: 2.4)

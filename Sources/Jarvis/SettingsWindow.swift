@@ -300,9 +300,23 @@ enum Drawings {
     static func tricks(to folder: URL) {
         let size = CGSize(width: 1512, height: 982)
         var scenes = Trick.allCases.filter { ![.joke, .roast, .daddy].contains($0) }.map { ($0.rawValue, Scene(result: TrickResult($0, seed: 7), heard: "Do the \($0.rawValue) one")) }
-        for (i, move) in Fresh.Move.allCases.enumerated() {
-            let cast = ["🧟🧟‍♀️🪦", "🐧❄️", "🍕", "🐉🔥", "🥷⭐️", "🍩🍪", "🐝🌼", "🪐🧑‍🚀", "🦖🏃", "🐸🪷"][i], sky = Fresh.Sky.allCases[i]
-            if let fresh = Fresh(cast: cast, move: move.rawValue, sky: sky.rawValue, say: "Something made up.", seed: 40 + i) { scenes.append(("fresh-\(move.rawValue)", Scene(result: TrickResult(.hearts, seed: 0), heard: "Woah!", fresh: fresh))) }
+        // Every body, then every act, so nothing goes unchecked.
+        let casts: [(String, String, Int, String?, String)] = [("person", "blue cape,mask", 1, nil, "💥"), ("person", "red pirate hat,beard,sword", 3, "person", "🪙"), ("person", "white", 3, nil, "🦴"), ("person", "purple wizard hat,beard,wand", 1, nil, "✨"),
+            ("person", "grey antenna", 3, nil, "⚙️"), ("person", "white helmet", 2, nil, "⭐️"), ("beast", "orange stripes", 2, nil, "🐾"), ("beast", "grey trunk", 1, nil, "🥜"), ("beast", "white unicorn horn,mane", 1, nil, "🌈"), ("beast", "brown spots", 3, "beast", "🦴"),
+            ("beast", "purple horns,fangs,spots", 1, nil, "👾"), ("beast", "pink wings", 3, nil, "🐽"), ("dino", "green horns,wings,spikes", 1, nil, "🔥"), ("dino", "orange stripes", 1, "person", "🦴"), ("bird", "black", 5, nil, "❄️"), ("bird", "white", 4, nil, "🥚"),
+            ("fish", "grey fangs", 1, nil, "🐟"), ("fish", "orange stripes", 5, nil, "🫧"), ("octopus", "purple spots", 1, nil, "🌊"), ("snake", "green stripes", 2, nil, "🥚"), ("bug", "black spots", 3, nil, "🕸️"), ("bug", "yellow wings,stripes", 5, nil, "🌼"), ("bug", "red", 2, nil, "🐚"),
+            ("🥒", "green sunglasses", 3, nil, "🥒"), ("🍔", "yellow", 1, "🍟", "🍟"), ("🏎️", "red wheels", 1, "🚓", "💨")]
+        let middles = Act.allCases.filter { $0.part == .middle }, entrances = Act.allCases.filter { $0.part == .entrance }, exits = Act.allCases.filter { $0.part == .exit }
+        for (i, cast) in casts.enumerated() {
+            let extras = cast.1.split(separator: " ", maxSplits: 1), isThing = Player.Body(rawValue: cast.0) == nil, look = extras.count > 1 ? extras[1].components(separatedBy: ",") : []
+            guard let star = Player(body: isThing ? "thing" : cast.0, colour: String(extras[0]), extras: look, face: isThing ? cast.0 : "") else { continue }
+            let foe = cast.3.flatMap { $0 == "person" ? Player(body: "person", colour: "orange") : $0 == "beast" ? Player(body: "beast", colour: "orange", extras: ["stripes"]) : Player(body: "thing", colour: "blue", extras: $0 == "🚓" ? ["wheels"] : [], face: $0) }
+            let fire: [Act] = star.has(.wings) && star.body == .dino ? [.breatheFire, .eat] : [middles[(i * 2 + 7) % middles.count], middles[(i * 2 + 8) % middles.count]]
+            let acts: [Act] = foe != nil ? [i % 2 == 0 ? .fight : .chase, .fight] : fire, natural = star.body == .fish || star.has(.wings)
+            let fresh = Fresh(star: star, count: cast.2, foe: foe, props: cast.4, acts: (natural ? [] : [entrances[i % entrances.count] == .swimIn ? .walkIn : entrances[i % entrances.count]]) + acts + (natural ? [] : [exits[i % exits.count] == .swimOff ? .walkOff : exits[i % exits.count]]),
+                              sky: Fresh.Sky.allCases[i % 10].rawValue, say: "Something made up.", seed: 40 + i)
+            var scene = Scene(result: TrickResult(.hearts, seed: 0), heard: "Woah!", fresh: fresh); scene.window = CGRect(x: 260, y: 60, width: 900, height: 700)
+            scenes.append((String(format: "fresh-%02d-", i) + cast.0, scene))
         }
         for (name, scene) in scenes {
             let sheet = VStack(spacing: 6) {

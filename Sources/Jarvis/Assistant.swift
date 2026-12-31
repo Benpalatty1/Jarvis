@@ -55,8 +55,9 @@ enum Assistant {
         Trace.end(look, summary(of: screen))
         let past = recent.filter { Date().timeIntervalSince($0.at) < 600 }.suffix(4).map { "- \"\($0.said)\" -> \($0.did)" }.joined(separator: "\n")
         let facts = config.memories.isEmpty ? "" : "\n\nAbout the user, in their own words:\n" + config.memories.map { "- \($0)" }.joined(separator: "\n")
+        let scenes = config.tricks ? Scenes.shared.book.scenes.suffix(25).map(\.name).joined(separator: ", ") : ""
         let now = Date().formatted(.dateTime.weekday(.wide).day().month(.wide).year().hour().minute())
-        var message = "\(task ?? "The user said: \"\(said)\"")\n\nNow: \(now)\(facts)\n\nRecent requests:\n\(past.isEmpty ? "none" : past)\n\n\(screen.description)\(menus(of: screen, unless: nil))"
+        var message = "\(task ?? "The user said: \"\(said)\"")\n\nNow: \(now)\(facts)\(scenes.isEmpty ? "" : "\n\nScenes you made up before: " + scenes)\n\nRecent requests:\n\(past.isEmpty ? "none" : past)\n\n\(screen.description)\(menus(of: screen, unless: nil))"
         var menusShown = screen.app?.processIdentifier
         var done: [String] = []
         defer { if task == nil { note(said, did: done.isEmpty ? "nothing" : done.joined(separator: "; ").prefix(400).description) } }
@@ -72,10 +73,24 @@ enum Assistant {
                 print(String(format: "  %.1fs", Date().timeIntervalSince(start)), "screen \(screen.text.count)", plan.steps, plan.more ? "more" : "", plan.say)
             }
             // Playing about is all it does: a scene never comes with real steps.
-            if case .fun(let scene)? = plan.steps.first(where: { if case .fun = $0 { true } else { false } }) {
-                guard config.tricks else { return "" }
-                done.append("played a silly animation of \(scene.cast.joined())")
-                return await Stage.shared.play(scene)
+            for step in plan.steps {
+                switch step {
+                case .fun(let scene):
+                    guard config.tricks else { return "" }
+                    done.append("played a silly animation called \(scene.name)")
+                    Scenes.shared.played(scene, keep: true)
+                    return await Stage.shared.play(scene)
+                case .trick(let trick):
+                    guard config.tricks else { return "" }
+                    done.append("played the \(trick.rawValue) animation")
+                    return await Stage.shared.play(trick)
+                case .replay(let name):
+                    guard config.tricks, let scene = Scenes.shared.book.named(name) else { return "" }
+                    done.append("played \(name) again")
+                    Scenes.shared.played(scene, keep: false)
+                    return await Stage.shared.play(scene)
+                default: continue
+                }
             }
             var problem: String?
             do {
@@ -134,7 +149,7 @@ enum Assistant {
                 if let id = front?.bundleIdentifier, offLimits.contains(id) { throw Stop(message: "I don't type or click in \(front?.localizedName ?? "that app").") }
             }
             switch step {
-            case .fun: break  // Played in `run`.
+            case .fun, .trick, .replay: break  // Played in `run`.
             case .wait:
                 screen = await settled(from: screen.address, expectingChange: movedOn)
                 expected = screen.app?.processIdentifier

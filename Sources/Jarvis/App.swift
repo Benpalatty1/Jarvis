@@ -134,13 +134,13 @@ enum Main {
                 for said in phrases {
                     let start = Date()
                     if let trick = parseTrick(said) { print("BUILT IN  \(said) -> \(trick)"); continue }
-                    if let scene = parseFresh(said, seed: .random(in: 0..<1_000_000)) { print("INSTANT   \(said) -> \(explained(.fun(scene))) \(scene.sky) \(scene.noise) “\(scene.say)”"); continue }
+                    if let scene = parseFresh(said, seed: .random(in: 0..<1_000_000)) { print("INSTANT   \(said) -> \(explained(.fun(scene))) \(scene.sky) “\(scene.say)”"); continue }
                     if isPlain(parseSteps(said)) { print("REAL      \(said) -> \(parseSteps(said).map(explained))"); continue }
                     do {
                         let claude = try Brain.startTask()
                         let plan = try await claude.ask("The user said: \"\(said)\"\n\nNow: \(Date().formatted())\n\nRecent requests:\nnone\n\nApp in front: Notes. Nothing listed on screen.")
                         claude.stop()
-                        let steps = plan.steps.map { if case .fun(let s) = $0 { "FUN \(s.cast.joined()) \(s.move) \(s.sky) \(s.noise) “\(s.say)”" } else { explained($0) } }
+                        let steps = plan.steps.map { if case .fun(let s) = $0 { "FUN \(s.count)x \(s.star.colour) \(s.star.body) \(s.star.face ?? "") \(s.star.extras.map(\.rawValue)) foe:\(s.foe?.face ?? s.foe?.body.rawValue ?? "none") \(s.acts.map(\.rawValue)) \(s.sky) “\(s.say)” (\(s.name))" } else { explained($0) } }
                         print(String(format: "CLAUDE %.1fs", Date().timeIntervalSince(start)), said, "->", steps, plan.say)
                     } catch { print("PROBLEM   \(said): \(error.localizedDescription)") }
                 }
@@ -247,7 +247,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             Trace.heard(words)
             Trace.note(.jarvis, "Typed or clicked in the Jarvis window")
             let mine = routine(for: words, in: Settings.shared.config.routines) != nil
-            let justForFun = !mine && Settings.shared.config.tricks && (parseTrick(words) != nil || parseFresh(words, seed: 0) != nil)
+            let justForFun = !mine && Settings.shared.config.tricks && (parseTrick(words) != nil || parseFresh(words, seed: 0) != nil || Scenes.shared.asked(words) != nil)
             if !justForFun, NSApp.isActive, let lastApp, !lastApp.isTerminated { _ = await Windows.bringForward(lastApp) }
             await obey(words)
         }
