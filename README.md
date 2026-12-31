@@ -16,6 +16,21 @@ Hold Control, say what you want, and your Mac does it.
 
 Press Esc to cancel while it's working.
 
+## It also has a silly side
+
+![Six of Jarvis's animations: a missile, zombies, rubber ducks, a black hole, a party and a storm](images/fun.jpg)
+
+*Drawn by the app itself, shown here on a plain background.*
+
+- "Launch my missiles", "woah, zombies!", "release the ducks", "open a black hole", "party mode", "flip a coin", "tell me a joke", and about twenty more.
+- Shout about something ("woah, dragons!") and it makes up a scene on the spot. Stranger ones ("I'm a pickle") are made up by Claude, on your own plan.
+- They're only pictures and sounds, and you can turn them off.
+
+## See what it's doing
+
+- A small window at the side shows each step as it happens, and whether Jarvis itself, your Mac's own AI or Claude did it.
+- The Jarvis app window is for typing instructions, playing the animations, making shortcuts and changing settings.
+
 ## What you need
 
 - A Mac with an Apple chip on macOS 15 or later. It has only been tested on one Mac, running macOS 27.

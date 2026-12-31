@@ -47,7 +47,12 @@ More you can say:
 - "Undo that" puts back the last thing Jarvis changed, where it can.
 - "When I say work mode, open Gmail and Spotify and turn the volume to 20" makes your own shortcut.
 - "Remember that my postcode is ..." saves a fact. "What do you know about me?" lists them. "Forget my postcode" removes it.
+- "Launch my missiles", "woah, zombies!", "tell me a joke": it has a silly side. Shout about anything and it makes one up.
 - "Stop talking" and "talk to me" turn its voice off and on.
+
+
+The window at the side shows each step as it happens, and whether Jarvis, your Mac's own AI or Claude did it.
+Open Jarvis again (or choose Open Jarvis from its menu) to type instructions, play the animations and change settings.
 
 
 WHAT TO KNOW BEFORE YOU USE IT

@@ -10,6 +10,8 @@ app="$folder/Jarvis.app"
 mkdir -p "$app/Contents/MacOS"
 cp "$(swift build -c release --show-bin-path)/Jarvis" "$app/Contents/MacOS/Jarvis"
 cp Info.plist "$app/Contents/Info.plist"
+mkdir -p "$app/Contents/Resources"
+cp icon/AppIcon.icns "$app/Contents/Resources/"
 cp "READ ME FIRST.txt" "$folder/"
 
 # Debug details hold this Mac's folder names, and the usual signature holds an email address.

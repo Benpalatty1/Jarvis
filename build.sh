@@ -9,6 +9,8 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"
 cp "$(swift build -c release --show-bin-path)/Jarvis" "$app/Contents/MacOS/Jarvis"
 cp Info.plist "$app/Contents/Info.plist"
+mkdir -p "$app/Contents/Resources"
+cp icon/AppIcon.icns "$app/Contents/Resources/"
 
 # A stable identity keeps macOS permissions across rebuilds.
 identity=$(security find-identity -v -p codesigning | awk '/^ *1\)/ {print $2}')
