@@ -20,10 +20,13 @@ Press Esc to cancel while it's working.
 
 ![Six of Jarvis's animations: a missile, zombies, rubber ducks, a black hole, a party and a storm](images/fun.jpg)
 
+![Six made-up scenes: a dragon breathing fire, pirates chasing someone, a burger and some fries, skeletons in a flood, a unicorn and pickles in sunglasses](images/cartoons.jpg)
+
 *Drawn by the app itself, shown here on a plain background.*
 
 - "Launch my missiles", "woah, zombies!", "release the ducks", "open a black hole", "party mode", "flip a coin", "tell me a joke", and about twenty more.
-- Shout about something ("woah, dragons!") and it makes up a scene on the spot. Stranger ones ("I'm a pickle") are made up by Claude, on your own plan.
+- Shout about something ("woah, dragons!", "what if zombies appeared") and it plays a little cartoon with drawn characters. A dragon might pretend to set fire to the window you have open, then eat Jarvis.
+- Stranger ones ("I'm a pickle") are made up by Claude, on your own plan, and kept on your Mac. Say "do that again" to replay one.
 - They're only pictures and sounds, and you can turn them off.
 
 ## See what it's doing

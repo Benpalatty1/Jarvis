@@ -47,7 +47,7 @@ More you can say:
 - "Undo that" puts back the last thing Jarvis changed, where it can.
 - "When I say work mode, open Gmail and Spotify and turn the volume to 20" makes your own shortcut.
 - "Remember that my postcode is ..." saves a fact. "What do you know about me?" lists them. "Forget my postcode" removes it.
-- "Launch my missiles", "woah, zombies!", "tell me a joke": it has a silly side. Shout about anything and it makes one up.
+- "Launch my missiles", "woah, zombies!", "tell me a joke": it has a silly side. Shout about anything and it makes up a little cartoon. "Do that again" replays it.
 - "Stop talking" and "talk to me" turn its voice off and on.
 
 
