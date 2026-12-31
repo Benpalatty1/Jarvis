@@ -42,15 +42,7 @@ public struct SoundSet: Sendable {
     }
 
     /// The sound as a WAV file.
-    public func wav(_ cue: Cue) -> Data {
-        let samples = samples(cue)
-        func bytes<T: FixedWidthInteger>(_ value: T) -> Data { withUnsafeBytes(of: value.littleEndian) { Data($0) } }
-        let size = UInt32(samples.count * 2)
-        var file = Data("RIFF".utf8) + bytes(36 + size) + Data("WAVEfmt ".utf8) + bytes(UInt32(16)) + bytes(UInt16(1)) + bytes(UInt16(1))
-        file += bytes(UInt32(Self.rate)) + bytes(UInt32(Self.rate) * 2) + bytes(UInt16(2)) + bytes(UInt16(16)) + Data("data".utf8) + bytes(size)
-        for sample in samples { file += bytes(Int16(sample * 32_767)) }
-        return file
-    }
+    public func wav(_ cue: Cue) -> Data { wavFile(samples(cue)) }
 
     private static func n(_ pitch: Double, _ start: Double, _ length: Double, _ loudness: Double = 1, to glide: Double? = nil, a attack: Double = 0.004) -> Note {
         Note(pitch: pitch, start: start, length: length, loudness: loudness, glide: glide, attack: attack)
@@ -84,4 +76,14 @@ public struct SoundSet: Sendable {
             [n(523, 0, 0.07, 0.35), n(784, 0.07, 0.12, 0.35)], [n(988, 0, 0.07, 0.3)],
             [n(523, 0, 0.07, 0.35), n(659, 0.07, 0.07, 0.35), n(784, 0.14, 0.07, 0.35), n(1047, 0.21, 0.2, 0.35)], [n(330, 0, 0.11, 0.35), n(247, 0.12, 0.22, 0.35)]]),
     ]
+}
+
+/// Turns a sound into a file that can be played.
+public func wavFile(_ samples: [Double]) -> Data {
+    func bytes<T: FixedWidthInteger>(_ value: T) -> Data { withUnsafeBytes(of: value.littleEndian) { Data($0) } }
+    let size = UInt32(samples.count * 2), rate = UInt32(SoundSet.rate)
+    var file = Data("RIFF".utf8) + bytes(36 + size) + Data("WAVEfmt ".utf8) + bytes(UInt32(16)) + bytes(UInt16(1)) + bytes(UInt16(1))
+    file += bytes(rate) + bytes(rate * 2) + bytes(UInt16(2)) + bytes(UInt16(16)) + Data("data".utf8) + bytes(size)
+    file += samples.map { Int16($0 * 32_767).littleEndian }.withUnsafeBytes { Data($0) }
+    return file
 }

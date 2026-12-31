@@ -118,7 +118,7 @@ public func progress(_ step: PlanStep) -> String? {
     case .command(.open(let name)): return "Opening \(short(name))…"
     case .command(.quit(let name)): return "Closing \(short(name))…"
     case .command(.play(let name)): return "Finding \(short(name))…"
-    case .command, .wait: return nil
+    case .command, .wait, .fun: return nil
     }
 }
 

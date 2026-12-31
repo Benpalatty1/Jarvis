@@ -14,6 +14,10 @@ public struct Config: Codable, Equatable, Sendable {
     public var voice: String?
     /// The name of a `SoundSet`, or empty for silence.
     public var sounds = "Wooden taps"
+    /// Whether "launch my missiles" and the like play an animation.
+    public var tricks = true
+    /// Whether the live view opens with Jarvis.
+    public var showsLive = true
 
     public init() {}
 
@@ -25,6 +29,8 @@ public struct Config: Codable, Equatable, Sendable {
         memories = try values.decodeIfPresent([String].self, forKey: .memories) ?? []
         speaks = try values.decodeIfPresent(Bool.self, forKey: .speaks) ?? true
         sounds = try values.decodeIfPresent(String.self, forKey: .sounds) ?? "Wooden taps"
+        showsLive = try values.decodeIfPresent(Bool.self, forKey: .showsLive) ?? true
+        tricks = try values.decodeIfPresent(Bool.self, forKey: .tricks) ?? true
         voice = try values.decodeIfPresent(String.self, forKey: .voice)
         let id = try values.decodeIfPresent(String.self, forKey: .spotifyClientID)?
             .trimmingCharacters(in: .whitespacesAndNewlines)

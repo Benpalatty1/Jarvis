@@ -174,7 +174,7 @@ private func joined(_ commands: [Command]) -> [Command] {
 }
 
 /// Words people put before a request. Handy may add a comma after them.
-private var politeness: Regex<Substring> {
+var politeness: Regex<Substring> {
     #/(?:(?:hey |ok |okay )?(?:jarvis|siri|alexa)[,.!]? |(?:hey |ok |okay )google[,.!]? |please,? |(?:can|could|would|will) you |i want to |i wanna |i'd like to |i would like to |let's |just |now |(?:try and |try to |go and |help me )(?=\w))+/#.ignoresCase()
 }
 
