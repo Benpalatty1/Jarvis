@@ -17,6 +17,10 @@ public enum PlanStep: Equatable, Sendable {
     case wait
     /// Something made up just for fun.
     case fun(Fresh)
+    /// One of the animations that come with Jarvis.
+    case trick(Trick)
+    /// One made up earlier, by name.
+    case replay(String)
 }
 
 public struct Plan: Equatable, Sendable {
@@ -30,7 +34,9 @@ public struct Plan: Equatable, Sendable {
     /// Nil if any part of the reply isn't understood, so half a plan is never carried out.
     public init?(reply: String) {
         struct Raw: Decodable {
-            struct Step: Decodable { var `do`: String, v: String?, n: Int?, x: Double?, y: Double?, move: String?, sky: String?, sound: String?, line: String? }
+            struct Step: Decodable { var `do`: String, v: String?, n: Int?, x: Double?, y: Double?, name: String?, star: Who?, foe: Who?, count: Int?, props: String?, acts: [String]?, sky: String?, line: String? }
+            struct Who: Decodable { var body: String?, colour: String?, extras: [String]?, face: String?
+                var player: Player? { Player(body: body ?? "", colour: colour ?? "", extras: extras ?? [], face: face ?? "") } }
             var steps: [Step], more: Bool?, say: String?, ok: Bool?
         }
         guard let start = reply.firstIndex(of: "{"), let end = reply.lastIndex(of: "}"), start < end,
@@ -63,8 +69,13 @@ public struct Plan: Equatable, Sendable {
             case "play" where !text.isEmpty: steps.append(.command(.play(text)))
             case "wait": steps.append(.wait)
             case "fun":
-                guard let scene = Fresh(cast: text, move: step.move ?? "", sky: step.sky ?? "", noise: step.sound ?? "", say: step.line ?? "", seed: .random(in: 0..<1_000_000)) else { return nil }
-                steps.append(.fun(scene))
+                guard let star = step.star?.player else { return nil }
+                steps.append(.fun(Fresh(name: step.name ?? "", star: star, count: step.count ?? 1, foe: step.foe?.player, props: step.props ?? "", acts: (step.acts ?? []).compactMap { Act(rawValue: $0.lowercased()) },
+                                        sky: step.sky ?? "", say: step.line ?? "", seed: .random(in: 0..<1_000_000))))
+            case "scene":
+                guard let trick = Trick(rawValue: text) ?? Trick.allCases.first(where: { $0.rawValue.lowercased() == text.lowercased().replacing(" ", with: "") }) else { return nil }
+                steps.append(.trick(trick))
+            case "replay" where !text.isEmpty: steps.append(.replay(text))
             case "jarvis":
                 let commands = parseSteps(text)
                 guard !commands.isEmpty, isInstant(commands) else { return nil }

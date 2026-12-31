@@ -102,7 +102,9 @@ public func explained(_ step: PlanStep) -> String {
     case .menu(let path): "Choose \(path.joined(separator: " > ")) from the menus"
     case .settings(let page): "Open \(page) settings"
     case .wait: "Wait for the page"
-    case .fun(let scene): "Just for fun: \(scene.cast.joined()) \(scene.move.rawValue)"
+    case .fun(let scene): "Just for fun: “\(scene.name)”, " + scene.acts.map(\.rawValue).joined(separator: ", ")
+    case .trick(let trick): "Just for fun: the built-in \(trick.rawValue) one"
+    case .replay(let name): "Just for fun: “\(name)” again"
     }
 }
 
