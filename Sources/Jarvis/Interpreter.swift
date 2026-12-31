@@ -40,8 +40,11 @@ enum Interpreter {
         "shut spotify down" -> close spotify
         If the request can't be done with these, return no commands. Never invent a command.
         """)
+        let step = await Trace.begin(.macAI, "Working out what you meant")
         let reply = try? await session.respond(to: transcript, generating: Plan.self,
                                                options: GenerationOptions(samplingMode: .greedy))
-        return reply?.content.commands ?? []
+        let commands = reply?.content.commands ?? []
+        await Trace.end(step, commands.isEmpty ? "It had no idea" : commands.joined(separator: ", then "), ok: !commands.isEmpty)
+        return commands
     }
 }

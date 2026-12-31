@@ -84,12 +84,13 @@ enum Clicker {
         }
         guard Date() < deadline, !Task.isCancelled else { return Outcome("That took too long, so I didn't click anything.", ok: false) }
         let scale = screen.frame.width / CGFloat(screen.image.width)
-        pressMouse(at: CGPoint(x: screen.frame.minX + item.box.midX * scale, y: screen.frame.minY + item.box.midY * scale))
+        await pressMouse(at: CGPoint(x: screen.frame.minX + item.box.midX * scale, y: screen.frame.minY + item.box.midY * scale))
         return Outcome("Clicked \"\(item.text)\".", ok: true)
     }
 
     /// Clicks, then puts the pointer back where it was.
-    static func pressMouse(at point: CGPoint, clicks: Int = 1) {
+    static func pressMouse(at point: CGPoint, clicks: Int = 1) async {
+        await LiveWindow.stepAside(for: point)
         let before = CGEvent(source: nil)?.location
         let presses = (1...clicks).flatMap { [(CGEventType.leftMouseDown, $0), (.leftMouseUp, $0)] }
         for (type, count) in [(.mouseMoved, 0)] + presses {

@@ -85,6 +85,15 @@ enum Main {
         // Shows the bubble, then says which app a click in the middle of it would reach, and speaks: Jarvis --under-bubble
         if CommandLine.arguments.contains("--under-bubble") {
             Task { @MainActor in
+                LiveWindow.show()
+                try? await Task.sleep(for: .seconds(0.5))
+                if let place = LiveWindow.centre {
+                    let there = LiveWindow.catches(at: place)
+                    await LiveWindow.stepAside(for: place)
+                    print("the live view is there:", there, "| a click of Jarvis's there reaches:", Screen.owner(at: place) ?? "nothing")
+                    try? await Task.sleep(for: .seconds(1.5))
+                    print("a second later, your own clicks land on it again:", LiveWindow.catches(at: place))
+                }
                 Bubble.shared.finish("Testing the bubble and my voice.", failed: false, answered: true)
                 try? await Task.sleep(for: .seconds(1))
                 print("front app:", NSWorkspace.shared.frontmostApplication?.localizedName ?? "none", "| a click there reaches:", Screen.owner(at: Bubble.shared.centre) ?? "nothing")
@@ -118,6 +127,33 @@ enum Main {
             NSApplication.shared.setActivationPolicy(.accessory)
             NSApplication.shared.run()
         }
+        // Prints what each request would lead to, without doing or showing any of it: Jarvis --imagine "woah, zombies" "I'm a pickle"
+        if let flag = CommandLine.arguments.firstIndex(of: "--imagine") {
+            let phrases = Array(CommandLine.arguments[(flag + 1)...])
+            Task { @MainActor in
+                for said in phrases {
+                    let start = Date()
+                    if let trick = parseTrick(said) { print("BUILT IN  \(said) -> \(trick)"); continue }
+                    if let scene = parseFresh(said, seed: .random(in: 0..<1_000_000)) { print("INSTANT   \(said) -> \(explained(.fun(scene))) \(scene.sky) \(scene.noise) “\(scene.say)”"); continue }
+                    if isPlain(parseSteps(said)) { print("REAL      \(said) -> \(parseSteps(said).map(explained))"); continue }
+                    do {
+                        let claude = try Brain.startTask()
+                        let plan = try await claude.ask("The user said: \"\(said)\"\n\nNow: \(Date().formatted())\n\nRecent requests:\nnone\n\nApp in front: Notes. Nothing listed on screen.")
+                        claude.stop()
+                        let steps = plan.steps.map { if case .fun(let s) = $0 { "FUN \(s.cast.joined()) \(s.move) \(s.sky) \(s.noise) “\(s.say)”" } else { explained($0) } }
+                        print(String(format: "CLAUDE %.1fs", Date().timeIntervalSince(start)), said, "->", steps, plan.say)
+                    } catch { print("PROBLEM   \(said): \(error.localizedDescription)") }
+                }
+                exit(0)
+            }
+            NSApplication.shared.setActivationPolicy(.accessory)
+            NSApplication.shared.run()
+        }
+        // Saves sheets of moments from the animations: Jarvis --tricks /tmp/pictures
+        if let flag = CommandLine.arguments.firstIndex(of: "--tricks"), CommandLine.arguments.count > flag + 1 {
+            Drawings.tricks(to: URL(fileURLWithPath: CommandLine.arguments[flag + 1]))
+            exit(0)
+        }
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate
@@ -133,12 +169,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private let recorder = Recorder()
     private var earlyStart: Task<Void, Never>?
     private var current: Task<Void, Never>?
+    private var currentRun: UUID?
+    /// The app you were using before opening Jarvis's window, so typed instructions act there.
+    private var lastApp: NSRunningApplication?
+    static weak var shared: AppDelegate?
     private lazy var escape = EscapeKey { [weak self] in self?.cancel() }
     private lazy var keys = KeyMonitor { [weak self] in self?.handle($0) }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Self.shared = self
         buildMenu()
-        buildEditMenu()
+        buildMainMenu()
+        followFrontApp()
         setIcon(listening: false)
         UNUserNotificationCenter.current().delegate = self
         Task {
@@ -152,6 +194,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         Sounds.prepare()
         Task.detached { await ScreenReader.warmUp() }
         if CommandLine.arguments.contains("--settings") { openSettings() }
+        if Settings.shared.config.showsLive { LiveWindow.show() }
         // Does one request exactly as if it had been spoken, then quits, to try Esc: Jarvis --say "what time is it in Tokyo"
         if let flag = CommandLine.arguments.firstIndex(of: "--say"), CommandLine.arguments.count > flag + 1 {
             let words = CommandLine.arguments[flag + 1], start = Date()
@@ -171,7 +214,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let menu = NSMenu()
         menu.addItem(lastResult)
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
+        menu.addItem(withTitle: "Open Jarvis…", action: #selector(openSettings), keyEquivalent: ",").target = self
+        menu.addItem(withTitle: "Show or hide the live view", action: #selector(toggleLive), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Show recent commands", action: #selector(showHistory), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Jarvis", action: #selector(NSApplication.terminate), keyEquivalent: "q")
@@ -184,9 +228,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
     }
 
-    /// Without this menu, copy and paste don't work in the settings window.
-    private func buildEditMenu() {
-        let bar = NSMenu(), edit = NSMenuItem(), menu = NSMenu(title: "Edit")
+    private func followFrontApp() {
+        lastApp = NSWorkspace.shared.frontmostApplication
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { note in
+            guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, app != .current else { return }
+            let pid = app.processIdentifier
+            MainActor.assumeIsolated { AppDelegate.shared?.lastApp = NSRunningApplication(processIdentifier: pid) }
+        }
+    }
+
+    /// Opening Jarvis again from Applications or the Dock shows its window.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool { openSettings(); return false }
+
+    /// Does something typed or clicked in Jarvis's window, in the app you were using before.
+    func carryOut(_ words: String) {
+        current?.cancel()
+        work { [self] in
+            Trace.heard(words)
+            Trace.note(.jarvis, "Typed or clicked in the Jarvis window")
+            let mine = routine(for: words, in: Settings.shared.config.routines) != nil
+            let justForFun = !mine && Settings.shared.config.tricks && (parseTrick(words) != nil || parseFresh(words, seed: 0) != nil)
+            if !justForFun, NSApp.isActive, let lastApp, !lastApp.isTerminated { _ = await Windows.bringForward(lastApp) }
+            await obey(words)
+        }
+    }
+
+    /// Without these menus, copy and paste don't work in Jarvis's window.
+    private func buildMainMenu() {
+        let bar = NSMenu(), first = NSMenuItem(), appMenu = NSMenu(title: "Jarvis")
+        appMenu.addItem(withTitle: "Hide Jarvis", action: #selector(NSApplication.hide), keyEquivalent: "h")
+        appMenu.addItem(withTitle: "Quit Jarvis", action: #selector(NSApplication.terminate), keyEquivalent: "q")
+        first.submenu = appMenu
+        bar.addItem(first)
+        let edit = NSMenuItem(), menu = NSMenu(title: "Edit")
         for (title, action, key) in [("Undo", Selector(("undo:")), "z"), ("Cut", #selector(NSText.cut), "x"), ("Copy", #selector(NSText.copy(_:)), "c"),
                                      ("Paste", #selector(NSText.paste), "v"), ("Select All", #selector(NSText.selectAll), "a"),
                                      ("Close", #selector(NSWindow.performClose), "w")] {
@@ -236,6 +310,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         case .startListening:
             current?.cancel()  // Holding Control again stops whatever Jarvis is doing.
             escape.busy = false
+            if let currentRun { Trace.finish(currentRun, "Stopped for something new", .cancelled) }
             startListening()
         case .cancel:
             earlyStart?.cancel()
@@ -255,9 +330,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     /// Does something that Esc can cancel, including reading the answer out.
     private func work(_ job: @escaping @MainActor () async -> Void) {
+        if let currentRun { Trace.finish(currentRun, "Stopped for something new", .cancelled) }
         escape.busy = true
+        let run = Trace.start()
+        currentRun = run
         current = Task {
-            await job()
+            await TraceContext.$run.withValue(run) { await job() }
+            Trace.finish(run, "", Task.isCancelled ? .cancelled : .done)  // Only if nothing has ended it yet.
             while Voice.isSpeaking, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
             // If it was cancelled, something newer may be running.
             if !Task.isCancelled { escape.busy = false }
@@ -269,6 +348,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         escape.busy = false
         current?.cancel()
         Voice.stop()
+        if let currentRun { Trace.finish(currentRun, "You pressed Esc", .cancelled) }
         lastResult.title = "Cancelled"
         Bubble.shared.finish("Cancelled", failed: true, answered: false)
     }
@@ -292,20 +372,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private func run(_ wav: URL) async {
         do {
             Bubble.shared.working("Working out what you said…")
+            let step = Trace.begin(.handy, "Turning your voice into words")
             let transcript = try await Transcriber.transcribe(wav)
+            Trace.end(step, isBlank(transcript) ? "Heard no words" : "“\(transcript)”", ok: !isBlank(transcript))
             await obey(transcript)
         } catch {
-            if !Task.isCancelled { show(error.localizedDescription, heard: nil) }
+            if !Task.isCancelled { Trace.finish(error.localizedDescription, .failed); show(error.localizedDescription, heard: nil) }
         }
     }
 
     private func obey(_ transcript: String) async {
         if Task.isCancelled { return }
+        Trace.heard(isBlank(transcript) ? "(no words)" : transcript)
         Bubble.shared.working("Working on it…", heard: transcript)
         let result = await respond(to: transcript)
         History.add(heard: transcript, result: Task.isCancelled ? "Cancelled." : result)
         // A new request may have started while this one was stopping.
         if Task.isCancelled { return }
+        Trace.finish(result, Report.failed ? .failed : .done)
         lastResult.title = result.isEmpty ? "Hold Control and speak" : String(result.prefix(90))
         if isBlank(transcript) { Bubble.shared.hide(); return }
         Bubble.shared.finish(result, failed: Report.failed, answered: Report.answered)
@@ -334,10 +418,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         [.banner]
     }
 
-    @objc private func showHistory() {
+    @objc func showHistory() {
         NSWorkspace.shared.open([History.url], withApplicationAt: URL(fileURLWithPath: "/System/Applications/TextEdit.app"),
                                 configuration: NSWorkspace.OpenConfiguration())
     }
 
-    @objc private func openSettings() { SettingsWindow.show() }
+    @objc private func openSettings() { ControlWindow.show() }
+    @objc private func toggleLive() { LiveWindow.toggle() }
 }

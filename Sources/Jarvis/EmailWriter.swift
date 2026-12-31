@@ -27,10 +27,13 @@ enum EmailWriter {
             Say only what the user asked to say. Never add facts, reasons, times, names or promises they didn't mention.
             """)
             let prompt = "Write an email to \(name). What I want to say: \(message)"
+            let step = await Trace.begin(.macAI, "Writing the email")
             if let written = try? await session.respond(to: prompt, generating: Written.self,
                                                         options: GenerationOptions(samplingMode: .greedy)).content {
+                await Trace.end(step, written.subject)
                 return Draft(subject: written.subject, body: body(written.message))
             }
+            await Trace.end(step, "It couldn't, so I used your own words", ok: false)
         }
         return Draft(subject: "", body: body(message))
     }

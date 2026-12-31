@@ -50,7 +50,9 @@ enum Assistant {
         let claude = try Brain.startTask()
         defer { claude.stop(); Brain.warmUp() }
         let start = Date()
+        let look = Trace.begin(.jarvis, "Reading the screen for Claude")
         var screen = await Screen.read(withPicture: true)
+        Trace.end(look, summary(of: screen))
         let past = recent.filter { Date().timeIntervalSince($0.at) < 600 }.suffix(4).map { "- \"\($0.said)\" -> \($0.did)" }.joined(separator: "\n")
         let facts = config.memories.isEmpty ? "" : "\n\nAbout the user, in their own words:\n" + config.memories.map { "- \($0)" }.joined(separator: "\n")
         let now = Date().formatted(.dateTime.weekday(.wide).day().month(.wide).year().hour().minute())
@@ -61,14 +63,25 @@ enum Assistant {
         Bubble.shared.working("Thinking…")
 
         for round in 1...rounds {
-            let plan = try await claude.ask(message, picture: screen.picture?.jpeg)
+            let step = Trace.begin(.claude, round == 1 ? "Working out what to do" : "Looking again (turn \(round))", more: "WHAT CLAUDE WAS SENT\n" + message)
+            let plan: Plan
+            do { plan = try await claude.ask(message, picture: screen.picture?.jpeg) }
+            catch { Trace.end(step, Task.isCancelled ? "Stopped" : error.localizedDescription, ok: false); throw error }
+            Trace.end(step, ([plan.steps.map(explained).joined(separator: "\n"), plan.say.isEmpty ? "" : "Says: “\(plan.say)”"].filter { !$0.isEmpty } + (plan.more ? ["Wants to look again afterwards"] : [])).joined(separator: "\n"))
             if ProcessInfo.processInfo.environment["JARVIS_DEBUG"] != nil {
                 print(String(format: "  %.1fs", Date().timeIntervalSince(start)), "screen \(screen.text.count)", plan.steps, plan.more ? "more" : "", plan.say)
+            }
+            // Playing about is all it does: a scene never comes with real steps.
+            if case .fun(let scene)? = plan.steps.first(where: { if case .fun = $0 { true } else { false } }) {
+                guard config.tricks else { return "" }
+                done.append("played a silly animation of \(scene.cast.joined())")
+                return await Stage.shared.play(scene)
             }
             var problem: String?
             do {
                 problem = try await carryOut(plan.steps, on: &screen, said: said, config: config, done: &done)
-            } catch let stop as Stop { Report.failed = true; return stop.message }
+            } catch let stop as Stop { Trace.note(.jarvis, "Stopped for safety", stop.message, ok: false); Report.failed = true; return stop.message }
+            if let problem { Trace.note(.jarvis, "That didn't work", problem, ok: false) }
             if Task.isCancelled { return "Stopped." }
             if problem == nil, !plan.more { (Report.failed, Report.answered) = (!plan.ok, done.isEmpty && !plan.say.isEmpty); return plan.say }
             if !plan.say.isEmpty { Bubble.shared.working(plan.say) }
@@ -78,6 +91,10 @@ enum Assistant {
             menusShown = screen.app?.processIdentifier
         }
         return ""
+    }
+
+    private static func summary(of screen: Screen) -> String {
+        "\(screen.app?.localizedName ?? "No app"): \(screen.items.count) things to click" + (screen.picture == nil ? "" : ", plus a picture")
     }
 
     /// A Mac app's menus, told to Claude once per app.
@@ -104,6 +121,8 @@ enum Assistant {
         for (index, step) in steps.enumerated() {
             if Task.isCancelled { throw Stop(message: "Stopped.") }
             if let words = progress(step) { Bubble.shared.working(words) }
+            let timer = Trace.begin(.jarvis, explained(step))
+            defer { Trace.end(timer) }
             let touchesScreen = switch step {
             case .click, .type, .doubleClick, .clickAt, .set, .menu: true
             case .command(.press), .command(.scroll): true
@@ -115,6 +134,7 @@ enum Assistant {
                 if let id = front?.bundleIdentifier, offLimits.contains(id) { throw Stop(message: "I don't type or click in \(front?.localizedName ?? "that app").") }
             }
             switch step {
+            case .fun: break  // Played in `run`.
             case .wait:
                 screen = await settled(from: screen.address, expectingChange: movedOn)
                 expected = screen.app?.processIdentifier
@@ -180,6 +200,7 @@ enum Assistant {
                 guard !movedOn, let picture = screen.picture else { return "There is no up-to-date picture to click in." }
                 let point = CGPoint(x: picture.frame.minX + CGFloat(x) * picture.scale, y: picture.frame.minY + CGFloat(y) * picture.scale)
                 guard picture.frame.contains(point) else { return "That place is outside the window." }
+                await LiveWindow.stepAside(for: point)
                 let name = Screen.name(at: point), before = await Screen.read()
                 guard mayPress(name, said: said), !Screen.isPasswordBox(at: point) else { throw Stop(message: "I stopped before \"\(name.prefix(60))\". That one's yours to press.") }
                 remember(before, "clicked \(name.isEmpty ? "at \(x), \(y)" : name.prefix(60).description)")

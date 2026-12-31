@@ -155,7 +155,7 @@ struct Screen {
     static func press(_ item: Item, clicks: Int = 1) async -> Bool {
         guard let element = item.element else {
             guard let point = item.point else { return false }
-            Clicker.pressMouse(at: point, clicks: clicks)
+            await Clicker.pressMouse(at: point, clicks: clicks)
             return true
         }
         if item.isBox, AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success { return true }
@@ -168,10 +168,11 @@ struct Screen {
 
     /// A real click, but only if the app in front is what's actually at that point.
     static func click(at point: CGPoint, clicks: Int = 1) async -> Bool {
+        await LiveWindow.stepAside(for: point)
         guard let front = NSWorkspace.shared.frontmostApplication?.processIdentifier, let there = element(at: point) else { return false }
         var owner: pid_t = 0
         guard AXUIElementGetPid(there, &owner) == .success, owner == front else { return false }
-        Clicker.pressMouse(at: point, clicks: clicks)
+        await Clicker.pressMouse(at: point, clicks: clicks)
         return true
     }
 

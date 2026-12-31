@@ -6,7 +6,7 @@ import SwiftUI
 @MainActor @Observable
 final class Bubble {
     static let shared = Bubble()
-    enum State { case hidden, listening, working, done, problem, answer }
+    enum State { case hidden, listening, working, done, problem, answer, fun }
 
     private(set) var state = State.hidden
     private(set) var heard = ""
@@ -56,6 +56,10 @@ final class Bubble {
 
     var view: NSView? { panel?.contentView }
 
+    /// Steps out of sight while an animation draws the rectangle instead.
+    var isOnStage = false { didSet { panel?.alphaValue = isOnStage ? 0 : 1 } }
+    var screen: NSScreen? { panel?.screen }
+
     /// The middle of the visible part, measured from the top left as clicks are.
     var centre: CGPoint {
         guard let frame = panel?.frame, let main = NSScreen.screens.first else { return .zero }
@@ -83,21 +87,7 @@ private struct BubbleView: View {
     var body: some View {
         VStack {
             if bubble.state != .hidden {
-                HStack(alignment: bubble.heard.isEmpty ? .center : .top, spacing: 12) {
-                    icon.font(.system(size: 20, weight: .semibold)).frame(width: 26, height: 24)
-                    VStack(alignment: .leading, spacing: 3) {
-                        if !bubble.heard.isEmpty {
-                            Text("“\(bubble.heard)”").font(.system(size: 12)).foregroundStyle(.white.opacity(0.65)).lineLimit(2)
-                        }
-                        Text(bubble.text).font(.system(size: 14, weight: .medium)).foregroundStyle(.white).lineLimit(5)
-                            .contentTransition(.opacity)
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.horizontal, 18).padding(.vertical, 12)
-                .background(.black.opacity(0.86), in: .rect(cornerRadius: 22))
-                .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.14)))
-                .shadow(color: .black.opacity(0.3), radius: 10, y: 4)
+                BubbleCard(state: bubble.state, heard: bubble.heard, text: bubble.text)
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
             Spacer(minLength: 0)
@@ -105,13 +95,37 @@ private struct BubbleView: View {
         .padding(.horizontal, 20).padding(.top, 4)
         .frame(width: 520, height: 190)
     }
+}
+
+/// The rectangle itself.
+struct BubbleCard: View {
+    var state: Bubble.State, heard: String, text: String
+
+    var body: some View {
+        HStack(alignment: heard.isEmpty ? .center : .top, spacing: 12) {
+            icon.font(.system(size: 20, weight: .semibold)).frame(width: 26, height: 24)
+            VStack(alignment: .leading, spacing: 3) {
+                if !heard.isEmpty {
+                    Text("“\(heard)”").font(.system(size: 12)).foregroundStyle(.white.opacity(0.65)).lineLimit(2)
+                }
+                Text(text).font(.system(size: 14, weight: .medium)).foregroundStyle(.white).lineLimit(5)
+                    .contentTransition(.opacity)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 18).padding(.vertical, 12)
+        .background(.black.opacity(0.86), in: .rect(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.14)))
+        .shadow(color: .black.opacity(0.3), radius: 10, y: 4)
+    }
 
     @ViewBuilder private var icon: some View {
-        switch bubble.state {
+        switch state {
         case .listening: Image(systemName: "waveform").foregroundStyle(.cyan).symbolEffect(.variableColor.iterative, options: .repeating)
         case .working: Image(systemName: "ellipsis").foregroundStyle(.cyan).symbolEffect(.variableColor.iterative, options: .repeating)
         case .problem: Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange)
         case .answer: Image(systemName: "text.bubble.fill").foregroundStyle(.cyan)
+        case .fun: Image(systemName: "sparkles").foregroundStyle(.yellow)
         case .done, .hidden: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
         }
     }

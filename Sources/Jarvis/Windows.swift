@@ -245,7 +245,7 @@ enum Windows {
     }
 
     private static func openApps() -> [NSRunningApplication] {
-        NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }
+        NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0 != .current }
     }
 
     private static func windowList() -> [(pid: pid_t, frame: CGRect)] {

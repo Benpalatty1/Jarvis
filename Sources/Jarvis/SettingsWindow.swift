@@ -4,45 +4,7 @@ import JarvisCore
 import ServiceManagement
 import SwiftUI
 
-@MainActor
-enum SettingsWindow {
-    private static var window: NSWindow?
-
-    static func show() {
-        let window = window ?? {
-            let new = NSWindow(contentViewController: NSHostingController(rootView: SettingsView()))
-            new.title = "Jarvis Settings"
-            new.styleMask = [.titled, .closable, .miniaturizable]
-            new.isReleasedWhenClosed = false
-            new.center()
-            return new
-        }()
-        self.window = window
-        NSApp.activate()
-        window.makeKeyAndOrderFront(nil)
-    }
-}
-
-private struct SettingsView: View {
-    @State private var settings = Settings.shared
-    @State var page = 0
-
-    var body: some View {
-        TabView(selection: $page) {
-            Tab("General", systemImage: "gearshape", value: 0) { GeneralPage(settings: settings) }
-            Tab("My shortcuts", systemImage: "bolt", value: 1) { ShortcutsPage(settings: settings) }
-            Tab("About me", systemImage: "person", value: 2) { AboutPage(settings: settings) }
-            Tab("Email & Spotify", systemImage: "envelope", value: 3) { AccountsPage(settings: settings) }
-            Tab("Check setup", systemImage: "checkmark.shield", value: 4) { SetupPage() }
-        }
-        .frame(width: 580, height: 540)
-        .safeAreaInset(edge: .bottom) {
-            if let problem = settings.problem { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.red).padding(8) }
-        }
-    }
-}
-
-private struct GeneralPage: View {
+struct GeneralPage: View {
     @Bindable var settings: Settings
     @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginProblem: String?
@@ -79,6 +41,15 @@ private struct GeneralPage: View {
                     Button("Hear them") { Sounds.demo() }.disabled(settings.config.sounds.isEmpty)
                 }
             }
+            Section("Fun") {
+                Toggle("Play animations for things like “launch my missiles”", isOn: $settings.config.tricks)
+            }
+            Section("Live view") {
+                HStack {
+                    Toggle("Show the live view whenever Jarvis is open", isOn: $settings.config.showsLive)
+                    Button("Show it now") { LiveWindow.show() }
+                }
+            }
             Section("Starting up") {
                 Toggle("Open Jarvis when I log in", isOn: $opensAtLogin)
                     .onChange(of: opensAtLogin) { _, on in
@@ -89,7 +60,7 @@ private struct GeneralPage: View {
                 if let loginProblem { Text(loginProblem).foregroundStyle(.red) }
             }
             Section("How to use it") {
-                Text("Hold **Control** on its own, wait for the sound, speak, then let go. Hold it again to stop whatever Jarvis is doing. Say **“undo that”** to put back the last thing it changed.")
+                Text("Hold **Control** on its own, wait for the sound, speak, then let go. Press **Esc**, or hold it again, to stop whatever Jarvis is doing. Say **“undo that”** to put back the last thing it changed.")
             }
         }
         .formStyle(.grouped)
@@ -102,7 +73,7 @@ private struct GeneralPage: View {
     }
 }
 
-private struct ShortcutsPage: View {
+struct ShortcutsPage: View {
     @Bindable var settings: Settings
     @State private var name = ""
     @State private var actions = ""
@@ -144,7 +115,7 @@ private struct ShortcutsPage: View {
     }
 }
 
-private struct AboutPage: View {
+struct AboutPage: View {
     @Bindable var settings: Settings
     @State private var fact = ""
 
@@ -176,7 +147,7 @@ private struct AboutPage: View {
     }
 }
 
-private struct AccountsPage: View {
+struct AccountsPage: View {
     @Bindable var settings: Settings
     @State private var name = ""
     @State private var address = ""
@@ -232,7 +203,7 @@ private struct AccountsPage: View {
     }
 }
 
-private struct SetupPage: View {
+struct SetupPage: View {
     @State private var checks: [Check] = []
 
     struct Check: Identifiable { var id: String { name }; var name: String, ok: Bool, help: String, link: String }
@@ -303,16 +274,51 @@ enum Drawings {
             ("bubble-4", { bubble.finish("I stopped before \"Pay now\". That one's yours to press.", failed: true, answered: false) }),
             ("bubble-5", { bubble.finish("You've got two things today: the dentist at 10, and lunch with Sam at 1.", failed: false, answered: true) }),
         ]
-        for (name, show) in states { show(); try? await Task.sleep(for: .milliseconds(500)); draw(bubble.view, name) }
+        for (name, show) in states { show(); bubble.view?.window?.alphaValue = 0; try? await Task.sleep(for: .milliseconds(500)); draw(bubble.view, name) }
         bubble.hide()
-        for page in 0..<5 {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(page: page)))
-            window.title = "Jarvis Settings"
-            window.isReleasedWhenClosed = false
-            window.orderFrontRegardless()
-            try? await Task.sleep(for: .seconds(page == 4 ? 5 : 0.6))
-            draw(window.contentView?.superview, "settings-\(page + 1)")
-            window.close()
+        ControlWindow.show(unseen: true)
+        for page in ControlWindow.Page.allCases {
+            ControlWindow.choice.page = page
+            try? await Task.sleep(for: .seconds(page == .setup ? 5 : 0.7))
+            draw(ControlWindow.view, "app-\(page.rawValue)")
+        }
+        let id = Trace.start()
+        TraceContext.$run.withValue(id) {
+            Trace.heard("Find me a red BMW 3 Series under ten grand")
+            Trace.note(.handy, "Turned your voice into words", "“Find me a red BMW 3 Series under ten grand.”")
+            Trace.note(.jarvis, "Not a simple one, so passing it to Claude", "My best guess was: Search Google for “red bmw 3 series under ten grand”")
+            Trace.note(.claude, "Working out what to do", "Open https://www.autotrader.co.uk/car-search\nSays: “Here are the red ones.”", more: "The full message")
+            Trace.note(.macAI, "Picking what “first car” means on screen", "Nothing fits", ok: false)
+            _ = Trace.begin(.jarvis, "Open www.autotrader.co.uk")
+        }
+        LiveWindow.show(unseen: true)
+        try? await Task.sleep(for: .seconds(1))
+        draw(LiveWindow.view, "live")
+    }
+
+    /// A sheet of moments from each animation, for checking them by eye.
+    static func tricks(to folder: URL) {
+        let size = CGSize(width: 1512, height: 982)
+        var scenes = Trick.allCases.filter { ![.joke, .roast, .daddy].contains($0) }.map { ($0.rawValue, Scene(result: TrickResult($0, seed: 7), heard: "Do the \($0.rawValue) one")) }
+        for (i, move) in Fresh.Move.allCases.enumerated() {
+            let cast = ["🧟🧟‍♀️🪦", "🐧❄️", "🍕", "🐉🔥", "🥷⭐️", "🍩🍪", "🐝🌼", "🪐🧑‍🚀", "🦖🏃", "🐸🪷"][i], sky = Fresh.Sky.allCases[i]
+            if let fresh = Fresh(cast: cast, move: move.rawValue, sky: sky.rawValue, say: "Something made up.", seed: 40 + i) { scenes.append(("fresh-\(move.rawValue)", Scene(result: TrickResult(.hearts, seed: 0), heard: "Woah!", fresh: fresh))) }
+        }
+        for (name, scene) in scenes {
+            let sheet = VStack(spacing: 6) {
+                ForEach(0..<4) { row in
+                    HStack(spacing: 6) {
+                        ForEach(0..<3) { column in
+                            let time = scene.length * (Double(row * 3 + column) + 0.4) / 12
+                            SceneView(scene: scene, time: time).frame(width: size.width, height: size.height)
+                                .background(LinearGradient(colors: [Color(red: 0.2, green: 0.35, blue: 0.6), Color(red: 0.55, green: 0.45, blue: 0.65)], startPoint: .top, endPoint: .bottom)).clipped()
+                                .scaleEffect(1 / 2.6).frame(width: size.width / 2.6, height: size.height / 2.6)
+                        }
+                    }
+                }
+            }
+            guard let image = ImageRenderer(content: sheet).cgImage else { continue }
+            try? NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.8])?.write(to: folder.appending(path: name + ".jpg"))
         }
     }
 }

@@ -68,8 +68,10 @@ enum Judge {
         elsewhere: they want to look something up, but that website would not have it, such as the weather while on a shop's site.
         neither: it is not a thing to look up, such as "yeah", "what", or talking to somebody else.
         """)
+        let step = await Trace.begin(.macAI, "Deciding if you mean the page that's open", page)
         let reply = try? await session.respond(to: "Page in front: \(page)\nTheir last request: \(request)\nThey now said: \(said)",
                                                generating: Choice.self, options: GenerationOptions(samplingMode: .greedy))
+        await Trace.end(step, reply?.content.kind == .here ? "Yes, look on this page" : "No, it's something new")
         return reply?.content.kind == .here
     }
 
@@ -81,7 +83,9 @@ enum Judge {
         Decide whether the words name a company, shop, cinema, app or website that people visit online. Days, places in general, events and ordinary words are not.
         """)
         let question = query.map { "Words: \(name)\nThey were looking for \($0) there." } ?? "Words: \(name)"
+        let step = await Trace.begin(.macAI, "Deciding if “\(name)” is a website")
         let reply = try? await session.respond(to: question, generating: Answer.self, options: GenerationOptions(samplingMode: .greedy))
+        await Trace.end(step, reply?.content.isPlace == true ? "Yes" : "No")
         return reply?.content.isPlace ?? false
     }
 }

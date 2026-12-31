@@ -6,10 +6,23 @@ import JarvisCore
 func respond(to transcript: String) async -> String {
     (Report.failed, Report.answered) = (false, false)
     if isWrongAlphabet(transcript) { Report.failed = true; return "I heard that in the wrong language, so I did nothing. Please say it again." }
-    if let request = parsePersonal(transcript), let result = await Personal.handle(request, saying: transcript) { return result }
+    if let request = parsePersonal(transcript), let result = await Personal.handle(request, saying: transcript) {
+        Trace.note(.jarvis, "Something about Jarvis itself", String(describing: request).prefix { $0 != "(" }.description)
+        return result
+    }
     let config = Settings.shared.config
+    let mine = routine(for: transcript, in: config.routines)
+    if mine == nil, config.tricks, let trick = parseTrick(transcript) {
+        Trace.note(.jarvis, "Just for fun", "Built in, so it's instant and doesn't use Claude")
+        return await Stage.shared.play(trick)
+    }
+    if mine == nil, config.tricks, let scene = parseFresh(transcript, seed: .random(in: 0..<1_000_000)) {
+        Trace.note(.jarvis, "Made something up", explained(.fun(scene)) + "\nDone here, so it doesn't use Claude")
+        return await Stage.shared.play(scene)
+    }
     Undo.begin()
-    guard let mine = routine(for: transcript, in: config.routines) else { return await carryOut(transcript, config: config) }
+    guard let mine else { return await carryOut(transcript, config: config) }
+    Trace.note(.jarvis, "Your shortcut “\(mine.name)”", mine.actions)
 
     // Simple steps are done here straight away, each on its own so one app doesn't affect the next.
     let steps = parseSteps(mine.actions)
@@ -31,11 +44,17 @@ func respond(to transcript: String) async -> String {
 private func carryOut(_ transcript: String, config: Config) async -> String {
     let steps = parseSteps(transcript)
     if steps == [.nothing] || steps.isEmpty { return "" }
-    if isPlain(steps) { return await perform(steps, saying: transcript, config: config) }
+    let meaning = steps.map(explained).joined(separator: ", then ")
+    if isPlain(steps) {
+        Trace.note(.jarvis, "Knew this one straight away", meaning)
+        return await perform(steps, saying: transcript, config: config)
+    }
+    Trace.note(.jarvis, "Not a simple one, so passing it to Claude", "My best guess was: \(meaning)")
     do {
         return try await Assistant.run(transcript, config: config)
     } catch {
         if Task.isCancelled { return "Stopped." }
+        Trace.note(.jarvis, "Claude couldn't help, so trying without it", error.localizedDescription, ok: false)
         // Searching the web for an instruction helps nobody.
         Report.failed = true
         if case Brain.Failure.unclear = error { return "I couldn't work out how to do that, so I did nothing." }
@@ -47,7 +66,7 @@ private func carryOut(_ transcript: String, config: Config) async -> String {
 
 /// Things Jarvis can be sure of by itself: instant commands, apps and sites it knows, and buttons it can see.
 @MainActor
-private func isPlain(_ steps: [Command]) -> Bool {
+func isPlain(_ steps: [Command]) -> Bool {
     // "Close my auto trader tabs" isn't an app that's open, so Claude can work out what was meant.
     if steps.contains(where: { if case .quit(let name) = $0 { runningApp(name) == nil } else if case .hide(let name) = $0 { runningApp(name) == nil } else { false } }) { return false }
     if isInstant(steps) || steps == [.quitAll(confirmed: true)] { return true }
@@ -145,6 +164,7 @@ func perform(_ steps: [Command], config: Config, searchedBefore: String?, app: i
         default: break
         }
         expectsNewPage = false
+        let timer = Trace.begin(.jarvis, explained(step))
         switch step {
         case .open(let name):
             outcome = await open(name, browser: &browser)
@@ -222,6 +242,7 @@ func perform(_ steps: [Command], config: Config, searchedBefore: String?, app: i
         case .search(let query, _), .searchHere(let query), .searchSite(let query, _): searched = query
         default: searched = nil
         }
+        Trace.end(timer, outcome.message, ok: outcome.ok && !Report.failed)
         app = outcome.app ?? app
         messages.append(outcome.message)
         if !outcome.ok {
@@ -331,7 +352,7 @@ private func hide(_ name: String) -> Outcome {
 @MainActor
 private func runningApp(_ name: String) -> NSRunningApplication? {
     let running = NSWorkspace.shared.runningApplications
-        .filter { $0.activationPolicy == .regular && $0.bundleIdentifier != "com.apple.finder" }
+        .filter { $0.activationPolicy == .regular && $0.bundleIdentifier != "com.apple.finder" && $0 != .current }
     let names = running.compactMap(\.localizedName)
     guard let match = bestMatch(name, in: names) ?? closestMatch(name, in: names) else { return nil }
     return running.first { $0.localizedName == match }
