@@ -1,0 +1,70 @@
+JARVIS: hold Control, speak, and your Mac does it
+
+
+WHAT YOU NEED
+- A Mac with an Apple chip (M1 or newer) on macOS 15 or later. It has only been tested on macOS 27.
+- Handy, a free app that turns speech into text on your Mac.
+- For anything beyond simple commands: a paid Claude plan of your own.
+
+
+SETTING UP (about 10 minutes)
+
+1. Speech
+   Get Handy from https://handy.computer and put it in your Applications folder.
+   Open it and download the model called "Parakeet Unified English" (about 700 MB).
+
+2. Jarvis
+   Drag Jarvis into your Applications folder, then open it.
+   Your Mac will say it can't check Jarvis for malware. That's because it was made by a person
+   without a paid Apple developer account, so Apple hasn't checked it. Only carry on if you trust
+   whoever sent you this. To allow it:
+   System Settings > Privacy & Security > scroll down > Open Anyway.
+
+3. Permissions
+   Allow Microphone (to hear you) and Accessibility (to click and type for you).
+   It may ask for Screen Recording the first time it needs to look at a window.
+
+4. Claude (optional, but it's what makes Jarvis clever)
+   Install Claude Code using Anthropic's own instructions: https://code.claude.com/docs/en/setup
+   Open it once and sign in with your own Claude account. Never share an account or password.
+   Without this, simple commands still work.
+
+5. Spotify by name (optional)
+   "Play <song>" opens Spotify's search unless you add your own Spotify client ID:
+   make a free app at https://developer.spotify.com/dashboard with the redirect address
+   http://127.0.0.1:8899/callback
+   then put its client ID in Jarvis's menu > Settings > Email & Spotify, and sign in there.
+
+To see if anything is missing: Jarvis's menu > Settings > Check setup.
+
+
+USING IT
+Hold Control on its own, wait for the sound, speak, then let go. Press Esc to cancel.
+A bubble at the top of the screen shows what it heard and what it's doing.
+Try: "volume 30", "open YouTube", "change my wallpaper", "find me a red BMW under ten grand".
+
+More you can say:
+- "Undo that" puts back the last thing Jarvis changed, where it can.
+- "When I say work mode, open Gmail and Spotify and turn the volume to 20" makes your own shortcut.
+- "Remember that my postcode is ..." saves a fact. "What do you know about me?" lists them. "Forget my postcode" removes it.
+- "Stop talking" and "talk to me" turn its voice off and on.
+
+
+WHAT TO KNOW BEFORE YOU USE IT
+- It really clicks and types on your Mac, and it can get things wrong. Watch it.
+- Your voice recordings stay on your Mac. For anything beyond simple commands, what you said and
+  the text in your front window go to Claude. In Mac apps, a picture of that window goes too.
+  Don't use it with something private on screen.
+- Facts you ask it to remember are saved on your Mac and sent to Claude with those requests. Don't tell it secrets.
+- Those requests count towards your own Claude plan's limits.
+- Jarvis keeps a list of recent commands on your Mac (menu > Show recent commands).
+- It opens at login. You can turn that off in its Settings.
+
+
+REMOVING IT
+Quit it from its menu, then put Jarvis in the Bin. Its settings are in
+~/Library/Application Support/Jarvis
+
+
+This is a hobby project, shared as it is, with no guarantees.
+It isn't made or endorsed by Anthropic, Apple, Spotify, Handy or Marvel.

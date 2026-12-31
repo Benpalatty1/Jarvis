@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>com.local.jarvis</string>
+  <key>CFBundleName</key><string>Jarvis</string>
+  <key>CFBundleExecutable</key><string>Jarvis</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>15.0</string>
+  <key>LSUIElement</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>Jarvis listens for a command while you hold Control.</string>
+  <key>NSAppleEventsUsageDescription</key><string>Jarvis controls Spotify and system settings when you ask it to.</string>
+  <key>NSBluetoothAlwaysUsageDescription</key><string>Jarvis turns Bluetooth on or off when you ask it to.</string>
+</dict>
+</plist>
