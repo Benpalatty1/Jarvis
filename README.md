@@ -27,6 +27,7 @@ Press Esc to cancel while it's working.
 - "Launch my missiles", "woah, zombies!", "release the ducks", "open a black hole", "party mode", "flip a coin", "tell me a joke", and about twenty more.
 - Shout about something ("woah, dragons!", "what if zombies appeared") and it plays a little cartoon with drawn characters. A dragon might pretend to set fire to the window you have open, then eat Jarvis.
 - Stranger ones ("I'm a pickle") are made up by Claude, on your own plan, and kept on your Mac. Say "do that again" to replay one.
+- The sounds are real recordings that come with every Mac: instruments, thunder, explosions, laughter.
 - They're only pictures and sounds, and you can turn them off.
 
 ## See what it's doing
