@@ -81,7 +81,7 @@ func onlyPlaysWhenPlaying(said: String) { #expect(parseTrick(said) == nil && par
 
 @Test func freshSoundsAreSafe() throws {
     for act in Act.allCases {
-        let scene = Fresh(star: try #require(Player(body: "dino")), acts: [act]), wave = Soundtrack.samples(for: scene)
+        let scene = Fresh(star: try #require(Player(body: "dino")), acts: [act]), wave = Soundtrack.samples(for: scene).map { Double(max(abs($0.x), abs($0.y))) }
         #expect(wave.allSatisfy { abs($0) <= 1 } && (wave.map(abs).max() ?? 0) > 0.05 && abs(wave.last ?? 1) < 0.02, "\(act)")
         #expect(Double(wave.count) / SoundSet.rate <= scene.length + 1.5, "\(act)")
     }

@@ -43,7 +43,7 @@ func leavesRealRequestsAlone(said: String) { #expect(parseTrick(said) == nil) }
 
 @Test func everyAnimationHasSafeSound() {
     for trick in Trick.allCases {
-        let wave = Soundtrack.samples(for: trick)
+        let wave = Soundtrack.samples(for: trick).map { Double(max(abs($0.x), abs($0.y))) }
         #expect(!wave.isEmpty, "\(trick)")
         #expect(wave.allSatisfy { abs($0) <= 1 }, "\(trick)")
         #expect((wave.map(abs).max() ?? 0) > 0.05, "\(trick)")
