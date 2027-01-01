@@ -21,7 +21,7 @@ final class Stage {
 
         if trick == .joke { Bubble.shared.working(result.opening) }
         let isDrawn = ![.joke, .roast, .daddy].contains(trick) && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        await show(isDrawn ? Scene(result: result, heard: Bubble.shared.heard) : nil, for: isDrawn ? trick.length : trick == .joke ? 2 : 0) { Soundtrack.samples(for: trick) }
+        await show(isDrawn ? Scene(result: result, heard: Bubble.shared.heard) : nil, for: isDrawn ? trick.length : trick == .joke ? 2 : 0) { Soundtrack.wav(for: trick) }
         return result.words
     }
 
@@ -30,12 +30,12 @@ final class Stage {
         Report.answered = true
         let isDrawn = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         // The result isn't used, because the made-up scene is drawn instead.
-        await show(isDrawn ? Scene(result: TrickResult(.hearts, seed: 0), heard: Bubble.shared.heard, fresh: fresh) : nil, for: isDrawn ? fresh.length : 0) { Soundtrack.samples(for: fresh) }
+        await show(isDrawn ? Scene(result: TrickResult(.hearts, seed: 0), heard: Bubble.shared.heard, fresh: fresh) : nil, for: isDrawn ? fresh.length : 0) { Soundtrack.wav(for: fresh) }
         return fresh.say
     }
 
-    private func show(_ scene: Scene?, for length: Double, sound samples: @escaping @Sendable () -> [Double]) async {
-        let sound = Settings.shared.config.sounds.isEmpty ? nil : await Task.detached { wavFile(samples()) }.value
+    private func show(_ scene: Scene?, for length: Double, sound make: @escaping @Sendable () -> Data) async {
+        let sound = Settings.shared.config.sounds.isEmpty ? nil : await Task.detached { make() }.value
         if Task.isCancelled { return }
         if let scene {
             Bubble.shared.working(scene.words(at: 0))
