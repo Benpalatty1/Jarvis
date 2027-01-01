@@ -183,21 +183,26 @@ public struct TrickResult: Sendable {
     ]
 }
 
-/// Sound effects, made from noise and notes rather than recordings, timed to match the pictures.
+/// Sound effects, built from real recordings and timed to match the pictures.
 public enum Soundtrack {
-    enum Sound { case beep(Double), whoosh(Double), boom, pop, quack, ding, swish, tick, thud, hum(Double), note(Double, Double), kick, hat, crackle(Double), snap, creak(Double), groan(Double), roar, boing, splash, spooky(Double), sparkle }
+    enum Instrument { case harp, musicBox, celesta, glockenspiel, vibraphone, bass, steelDrums, pizzicato, horns }
+    enum Sound {
+        case beep(Double), whoosh(Double), jet(Double), fire(Double), wind(Double), rain(Double), boom, thunder, pop, quack, bark, ding, swish, tick, thud, step, stomp, punch, tap
+        case hum(Double), saucer(Double), note(Instrument, Int, Double), kick, hat, cymbal, crackle(Double), snap, crunch, burp, smash, creak(Double), door, groan(Double), roar, trumpeting
+        case boing, splash, water(Double), spooky(Double), sparkle, applause(Double), laugh(Int)
+    }
     typealias Cue = (sound: Sound, at: Double, loudness: Double)
 
     static func cues(for trick: Trick) -> [Cue] {
         var cues: [Cue] = []
         func add(_ sound: Sound, _ at: Double, _ loudness: Double) { cues.append((sound, at, loudness)) }
-        func tune(_ pitches: [Double], start: Double, gap: Double, length: Double, _ loudness: Double) {
-            for (i, pitch) in pitches.enumerated() { add(.note(pitch, length), start + Double(i) * gap, loudness) }
+        func tune(_ instrument: Instrument, _ keys: [Int], start: Double, gap: Double, length: Double, _ loudness: Double) {
+            for (i, key) in keys.enumerated() { add(.note(instrument, key, length), start + Double(i) * gap, loudness) }
         }
         switch trick {
         case .missiles:
             for i in 0..<3 { add(.beep(660), Double(i) * 0.7, 0.5) }
-            add(.beep(990), 2.05, 0.5); add(.whoosh(2.2), 2.1, 0.8); add(.boom, 4.3, 1)
+            add(.beep(990), 2.05, 0.5); add(.jet(2.2), 2.1, 0.9); add(.boom, 4.3, 1)
             for i in 0..<5 { add(.boom, 4.95 + Double(i) * 0.25, 0.35); add(.crackle(0.7), 5.07 + Double(i) * 0.25, 0.35) }
         case .selfDestruct:
             add(.beep(520), 0, 0.5); add(.beep(620), 1, 0.55); add(.beep(740), 2, 0.6); add(.boom, 3, 1); add(.pop, 5.05, 0.6)
@@ -209,43 +214,43 @@ public enum Soundtrack {
         case .money:
             add(.swish, 0, 0.5)
             for i in 0..<9 { add(.ding, 0.3 + Double(i) * 0.45, 0.25) }
-        case .ufo: add(.hum(3), 0.6, 0.5); add(.whoosh(0.8), 3.6, 0.6); add(.pop, 5, 0.6)
+        case .ufo: add(.saucer(3), 0.6, 0.5); add(.whoosh(0.8), 3.6, 0.6); add(.pop, 5, 0.6)
         case .barrelRoll: add(.whoosh(0.8), 0.05, 0.7); add(.whoosh(0.8), 0.75, 0.7)
         case .party:
             for i in 0..<15 { add(.kick, Double(i) * 0.5, 0.8); add(.hat, 0.25 + Double(i) * 0.5, 0.35) }
-            let bass: [Double] = [110, 110, 165, 110, 131, 131, 196, 131], tuneUp: [Double] = [440, 523, 659, 523, 523, 659, 784, 659]
-            tune((0..<30).map { bass[$0 % 8] }, start: 0, gap: 0.25, length: 0.18, 0.35)
-            tune((0..<14).map { tuneUp[$0 % 8] }, start: 0.5, gap: 0.5, length: 0.22, 0.22)
+            let bass = [45, 45, 52, 45, 48, 48, 55, 48], tuneUp = [69, 72, 76, 72, 72, 76, 79, 76]
+            tune(.bass, (0..<30).map { bass[$0 % 8] }, start: 0, gap: 0.25, length: 0.2, 0.6)
+            tune(.steelDrums, (0..<14).map { tuneUp[$0 % 8] }, start: 0.5, gap: 0.5, length: 0.3, 0.4)
         case .newYear:
             for i in 0..<13 {
                 let burst = 0.7 + Double(i) * 0.65
                 add(.whoosh(0.6), burst - 0.6, 0.2); add(.boom, burst, 0.5); add(.crackle(0.8), burst + 0.15, 0.35)
             }
-        case .coin: add(.ding, 0.1, 0.6); add(.ding, 1.75, 0.35); add(.ding, 1.9, 0.2)
-        case .dice: add(.thud, 0.55, 0.7); add(.thud, 0.95, 0.5); add(.thud, 1.25, 0.35); add(.thud, 1.42, 0.2)
+        case .coin: add(.ding, 0.1, 0.6); add(.tap, 1.75, 0.4); add(.tap, 1.9, 0.25); add(.ding, 1.75, 0.35); add(.ding, 1.9, 0.2)
+        case .dice: add(.tap, 0.55, 0.8); add(.tap, 0.95, 0.6); add(.tap, 1.25, 0.45); add(.tap, 1.42, 0.3)
         case .eightBall:
             add(.thud, 0.45, 0.5)
             for i in 0..<3 { add(.swish, 0.8 + Double(i) * 0.3, 0.5) }
-            tune([330, 415], start: 2.3, gap: 0.1, length: 0.9, 0.35)
-        case .joke: add(.thud, 2, 0.8); add(.thud, 2.18, 0.8); add(.hat, 2.42, 0.8)
+            tune(.vibraphone, [64, 68], start: 2.3, gap: 0.1, length: 0.9, 0.35)
+        case .joke: add(.kick, 2, 0.8); add(.kick, 2.18, 0.9); add(.cymbal, 2.42, 0.6)
         case .roast: add(.thud, 0, 0.7)
         case .daddy: add(.ding, 0, 0.5)
-        case .morning: tune([262, 330, 392, 523], start: 0.2, gap: 0.5, length: 1.6, 0.35)
-        case .night: tune([523, 392, 330, 262], start: 0.2, gap: 0.6, length: 1.8, 0.3)
-        case .hearts: tune([392, 494, 587, 784], start: 0, gap: 0.2, length: 1, 0.35)
-        case .podBay: add(.hum(1.8), 0, 0.35); add(.thud, 2.4, 0.7); add(.creak(1.4), 2.5, 0.6); add(.thud, 3.95, 0.6)
+        case .morning: tune(.harp, [60, 64, 67, 72], start: 0.2, gap: 0.5, length: 1.6, 0.35)
+        case .night: tune(.musicBox, [72, 67, 64, 60], start: 0.2, gap: 0.6, length: 1.8, 0.3)
+        case .hearts: tune(.harp, [67, 71, 74, 79], start: 0, gap: 0.2, length: 1, 0.35)
+        case .podBay: add(.hum(1.8), 0, 0.35); add(.thud, 2.4, 0.5); add(.creak(1.4), 2.5, 0.7); add(.door, 3.95, 0.7)
         case .zombies:
             add(.spooky(2), 0, 0.3)
-            for i in 0..<6 { add(.groan(70 + Double(i * 37 % 40)), 0.8 + Double(i) * 0.85, 0.6); add(.thud, 1.1 + Double(i) * 0.8, 0.3) }
+            for i in 0..<6 { add(.groan(70 + Double(i * 37 % 40)), 0.8 + Double(i) * 0.85, 0.6); add(.step, 1.1 + Double(i) * 0.8, 0.35) }
         case .ghosts: add(.pop, 0.15, 0.7); for i in 0..<3 { add(.spooky(1.7), 0.4 + Double(i) * 1.3, 0.4) }
         case .matrix: for i in 0..<44 { add(.tick, 0.3 + Double(i) * 0.11 + Double(i * 7 % 5) * 0.02, 0.4) }; add(.hum(5), 0.2, 0.15)
-        case .snow: tune([784, 988, 880, 1175, 988, 784, 880, 659], start: 0.3, gap: 0.55, length: 1.3, 0.2); add(.thud, 3.1, 0.3); add(.thud, 3.6, 0.3); add(.thud, 4.1, 0.3)
-        case .storm: add(.whoosh(5), 0, 0.25); for at in [1.2, 2.6, 4] { add(.snap, at, 1); add(.boom, at + 0.08, 1) }
-        case .blackHole: add(.hum(4), 0.2, 0.35); add(.whoosh(2.6), 1.4, 0.8); add(.boom, 4.2, 0.9); add(.pop, 4.8, 0.6)
-        case .confetti: for i in 0..<3 { add(.pop, Double(i) * 0.6, 1); add(.crackle(0.8), Double(i) * 0.6 + 0.05, 0.3) }; tune([523, 659, 784, 1047], start: 0.1, gap: 0.14, length: 0.9, 0.35)
+        case .snow: tune(.celesta, [79, 83, 81, 86, 83, 79, 81, 76], start: 0.3, gap: 0.55, length: 1.3, 0.2); add(.step, 3.1, 0.3); add(.step, 3.6, 0.3); add(.step, 4.1, 0.3); add(.wind(5), 0, 0.12)
+        case .storm: add(.rain(5.5), 0, 0.35); add(.wind(5), 0, 0.25); for at in [1.2, 2.6, 4] { add(.snap, at, 0.7); add(.thunder, at + 0.05, 1) }
+        case .blackHole: add(.hum(4), 0.2, 0.35); add(.wind(2.6), 1.4, 0.9); add(.boom, 4.2, 0.9); add(.pop, 4.8, 0.6)
+        case .confetti: for i in 0..<3 { add(.pop, Double(i) * 0.6, 1); add(.crackle(0.8), Double(i) * 0.6 + 0.05, 0.3) }; tune(.glockenspiel, [72, 76, 79, 84], start: 0.1, gap: 0.14, length: 0.9, 0.35); add(.applause(3), 0.4, 0.3)
         case .mic: add(.thud, 1.05, 1); add(.boom, 1.05, 0.4); add(.thud, 1.6, 0.5); add(.thud, 1.9, 0.3)
         case .slime: for i in 0..<9 { add(.splash, 0.1 + Double(i) * 0.33, 0.35) }; add(.swish, 4.2, 0.6)
-        case .crack: add(.whoosh(0.4), 0.1, 0.5); add(.snap, 0.5, 1); add(.thud, 0.5, 1); add(.crackle(0.8), 0.52, 0.7); add(.sparkle, 3.4, 0.4)
+        case .crack: add(.whoosh(0.4), 0.1, 0.5); add(.smash, 0.5, 1); add(.thud, 0.5, 0.7); add(.crackle(0.8), 0.6, 0.4); add(.sparkle, 3.4, 0.4)
         }
         return cues
     }
@@ -256,43 +261,43 @@ public enum Soundtrack {
         /// Each kind of character's own voice.
         let voice: Sound = switch scene.star.body {
         case .dino: .roar
-        case .beast: scene.star.has(.trunk) ? .note(330, 0.6) : scene.star.has(.fangs) ? .roar : .groan(150)
+        case .beast: scene.star.has(.trunk) ? .trumpeting : scene.star.has(.fangs) ? .roar : .bark
         case .bird: .quack
         case .fish, .octopus: .splash
         case .snake, .bug: .swish
         case .person, .thing: .boing
         }
-        let bass: [Double] = [131, 131, 196, 131, 165, 165, 196, 220]
+        let bass = [48, 48, 55, 48, 52, 52, 55, 57]
         for beat in scene.beats {
             let at = beat.start, many = Int(beat.length / 0.3)
-            func steps(_ loudness: Double) { for i in 0..<many { add(.thud, at + Double(i) * 0.3, loudness) } }
+            func steps(_ loudness: Double) { for i in 0..<many { add(.step, at + Double(i) * 0.3, loudness) } }
             switch beat.act {
-            case .walkIn, .walkOff: if scene.star.has(.wheels) { add(.whoosh(1.2), at, 0.8) } else { steps(0.35) }
+            case .walkIn, .walkOff: if scene.star.has(.wheels) { add(.jet(1.2), at, 0.8) } else { steps(0.35) }
             case .flyIn, .flyOff: add(.whoosh(1.2), at, 0.7); add(voice, at + 0.7, 0.4)
             case .swimIn, .swimOff: add(.splash, at, 0.6); add(.splash, at + 0.5, 0.4); add(.splash, at + 0.9, 0.3)
             case .popUp: add(.boing, at, 0.7)
             case .dropIn: add(.whoosh(0.5), at, 0.5); add(.thud, at + 0.5, 1)
-            case .sneakIn: for i in 0..<4 { add(.tick, at + Double(i) * 0.3, 0.7) }; add(.pop, at + 1.4, 0.5)
-            case .dance: for i in 0..<5 { add(.kick, at + Double(i) * 0.28, 0.7); add(.hat, at + 0.14 + Double(i) * 0.28, 0.3); add(.note(bass[i % 8] * 2, 0.2), at + Double(i) * 0.28, 0.35) }
+            case .sneakIn: for i in 0..<4 { add(.note(.pizzicato, [60, 63, 60, 66][i], 0.2), at + Double(i) * 0.3, 0.6) }; add(.pop, at + 1.4, 0.5)
+            case .dance: for i in 0..<5 { add(.kick, at + Double(i) * 0.28, 0.7); add(.hat, at + 0.14 + Double(i) * 0.28, 0.3); add(.note(.bass, bass[i % 8], 0.2), at + Double(i) * 0.28, 0.6) }
             case .jump: add(.boing, at, 0.6); add(.thud, at + 0.65, 0.6); add(.boing, at + 0.7, 0.6); add(.thud, at + 1.3, 0.6)
             case .roar: add(.roar, at + 0.15, 1); add(.boom, at + 0.2, 0.3)
-            case .breatheFire: add(.roar, at + 0.2, 0.6); add(.whoosh(1.7), at + 0.3, 1); add(.crackle(1.8), at + 0.5, 0.8)
-            case .stomp: for i in 0..<3 { add(.boom, at + 0.25 + Double(i) * 0.42, 0.8) }
-            case .eat: add(.whoosh(0.5), at, 0.4); for i in 0..<3 { add(.snap, at + 0.65 + Double(i) * 0.24, 0.9) }; add(.groan(90), at + 1.35, 0.5)
-            case .steal: add(.swish, at + 0.4, 0.7); add(.pop, at + 0.75, 0.8); add(.note(784, 0.15), at + 1, 0.3); add(.note(988, 0.3), at + 1.15, 0.3)
+            case .breatheFire: add(.roar, at + 0.2, 0.6); add(.fire(1.7), at + 0.3, 1); add(.crackle(1.8), at + 0.5, 0.8)
+            case .stomp: for i in 0..<3 { add(.stomp, at + 0.25 + Double(i) * 0.42, 0.9) }
+            case .eat: add(.whoosh(0.5), at, 0.4); for i in 0..<3 { add(.crunch, at + 0.65 + Double(i) * 0.24, 0.9) }; add(.burp, at + 1.35, 0.5)
+            case .steal: add(.swish, at + 0.4, 0.7); add(.pop, at + 0.75, 0.8); add(.note(.pizzicato, 79, 0.15), at + 1, 0.5); add(.note(.pizzicato, 83, 0.3), at + 1.15, 0.5)
             case .spin: add(.whoosh(0.6), at, 0.6); add(.whoosh(0.6), at + 0.5, 0.6)
             case .wave: add(.ding, at + 0.1, 0.4); add(voice, at + 0.4, 0.4)
-            case .fight: for i in 0..<7 { add(i % 3 == 0 ? .snap : .thud, at + 0.25 + Double(i) * 0.18, 0.8) }; add(.ding, at + 1.55, 0.7)
-            case .chase: for i in 0..<9 { add(.thud, at + Double(i) * 0.19, 0.35) }; add(voice, at + 0.3, 0.5)
+            case .fight: for i in 0..<7 { add(i % 3 == 2 ? .thud : .punch, at + 0.25 + Double(i) * 0.18, 0.7) }; add(.ding, at + 1.55, 0.7)
+            case .chase: for i in 0..<9 { add(.step, at + Double(i) * 0.19, 0.4) }; add(voice, at + 0.3, 0.5)
             case .magic: add(.sparkle, at + 0.1, 0.6); add(.sparkle, at + 0.6, 0.6); add(.pop, at + 0.9, 0.5)
-            case .flood: add(.whoosh(1.7), at, 0.8); for i in 0..<4 { add(.splash, at + Double(i) * 0.4, 0.6) }
+            case .flood: add(.water(1.7), at, 0.9); for i in 0..<4 { add(.splash, at + Double(i) * 0.4, 0.6) }
             case .fallOver: add(.swish, at + 0.1, 0.5); add(.thud, at + 0.45, 1); add(.boing, at + 0.9, 0.5)
-            case .grow: add(.whoosh(1), at, 0.6); add(.note(196, 0.9), at, 0.4); add(.note(392, 0.7), at + 0.35, 0.4)
+            case .grow: add(.whoosh(1), at, 0.6); for (i, key) in [55, 60, 64, 67].enumerated() { add(.note(.horns, key, 0.9 - Double(i) * 0.1), at + Double(i) * 0.15, 0.3) }
             case .multiply: for i in 0..<6 { add(.pop, at + 0.1 + Double(i) * 0.15, 0.7) }
             case .rain: for i in 0..<9 { add(.pop, at + Double(i) * 0.17 + Double(i % 3) * 0.03, 0.4) }
             case .burst: for i in 0..<2 { add(.boom, at + 0.1 + Double(i) * 0.6, 0.5); add(.sparkle, at + 0.15 + Double(i) * 0.6, 0.4) }
-            case .smash: add(.whoosh(0.4), at, 0.6); add(.snap, at + 0.5, 1); add(.boom, at + 0.5, 0.8); add(.crackle(0.8), at + 0.52, 0.7)
-            case .laugh: for i in 0..<6 { add(.note(i % 2 == 0 ? 330 : 262, 0.13), at + 0.1 + Double(i) * 0.18, 0.4) }
+            case .smash: add(.whoosh(0.4), at, 0.6); add(.smash, at + 0.5, 1); add(.boom, at + 0.5, 0.5); add(.crackle(0.8), at + 0.6, 0.4)
+            case .laugh: add(.laugh([.dino, .beast].contains(scene.star.body) ? 50 : [.bird, .bug, .fish].contains(scene.star.body) ? 64 : 57), at + 0.1, 0.9)
             case .sink: add(.splash, at + 0.2, 0.5); add(.spooky(1), at, 0.2)
             case .explode: for i in 0..<4 { add(.tick, at + Double(i) * 0.13, 0.7) }; add(.boom, at + 0.55, 1); add(.crackle(0.7), at + 0.6, 0.6)
             case .poof: add(.pop, at + 0.3, 0.9); add(.swish, at + 0.3, 0.6)
@@ -301,66 +306,84 @@ public enum Soundtrack {
         return cues
     }
 
-    public static func samples(for trick: Trick) -> [Double] { mix(cues(for: trick)) }
-    public static func samples(for scene: Fresh) -> [Double] { mix(cues(for: scene)) }
+    /// The sound for a trick or a scene, ready to play.
+    public static func wav(for trick: Trick) -> Data { wavFile(samples(for: trick)) }
+    public static func wav(for scene: Fresh) -> Data { wavFile(samples(for: scene)) }
 
-    private static func mix(_ cues: [Cue]) -> [Double] {
-        let rate = SoundSet.rate
-        let voices = cues.map { (samples: wave($0.sound), first: Int($0.at * rate), loudness: $0.loudness) }
-        var result = [Double](repeating: 0, count: voices.map { $0.first + $0.samples.count }.max() ?? 0)
-        for voice in voices {
-            for i in voice.samples.indices { result[voice.first + i] += voice.samples[i] * voice.loudness }
-        }
-        return result.map { tanh($0 * 0.6) }  // Rounds off loud moments instead of crackling.
-    }
+    static func samples(for trick: Trick) -> [Frame] { mix(cues(for: trick), limit: max(trick.length, 2) + 0.9) }
+    static func samples(for scene: Fresh) -> [Frame] { mix(cues(for: scene), limit: scene.length + 0.9) }
 
-    private static func wave(_ sound: Sound) -> [Double] {
-        /// `make` gets the time in seconds and how far through it is, from 0 to 1.
-        func build(_ length: Double, _ make: (Double, Double) -> Double) -> [Double] {
-            let count = Int(length * SoundSet.rate)
-            return (0..<count).map { i in
-                let time = Double(i) / SoundSet.rate
-                return make(time, Double(i) / Double(count)) * min(time / 0.003, 1) * min((length - time) / 0.01, 1)
+    /// No two footsteps or explosions are alike, so each is a little higher or lower, louder or quieter, and to one side.
+    private static func mix(_ cues: [Cue], limit: Double) -> [Frame] {
+        var mix = Mix(), chance = Chance(7)
+        for cue in cues where cue.at < limit {
+            let inTune = if case .note = cue.sound { true } else { false }
+            let speed = pow(2, chance.next() * (inTune ? 0.03 : 1.2) / 12), loudness = cue.loudness * (1 + chance.next() * 0.15), side = chance.next() * 0.45
+            if case .crackle(let length) = cue.sound {
+                // Lots of tiny snaps, thinning out.
+                for i in 0..<Int(length * 32) {
+                    let through = (chance.next() + 1) / 2, snap = takes(cue.sound)[i % 3]
+                    mix.add(snap.samples(speed: pow(2, chance.next() * 0.9)), at: cue.at + through * through * length, loudness: loudness * (1.1 - through) * (0.4 + 0.3 * chance.next()), side: chance.next() * 0.8)
+                }
+            } else {
+                for take in takes(cue.sound) { mix.add(take.samples(speed: speed), at: cue.at, loudness: loudness, side: side) }
             }
         }
-        var noise = Noise(), low = 0.0, turn = 0.0
-        /// A note whose pitch may move, without clicks.
-        func tone(_ pitch: Double) -> Double { turn += pitch / SoundSet.rate; return sin(turn * 2 * .pi) }
-        /// Hiss with the top taken off. Smaller is duller.
-        func hiss(_ brightness: Double) -> Double { low += (noise.next() - low) * brightness; return low }
-
-        switch sound {
-        case .beep(let pitch): return build(0.16) { _, p in tone(pitch) * (1 - p) }
-        case .whoosh(let length): return build(length) { _, p in hiss(0.04 + 0.25 * p) * sin(p * .pi) * 2.2 }
-        case .boom: return build(1.5) { t, _ in (tone(90 * exp(-t * 4) + 32) * 0.9 + hiss(0.06) * 2.5) * exp(-t * 3.6) }
-        case .pop: return build(0.12) { t, _ in tone(420 + t * 5000) * exp(-t * 28) }
-        case .quack: return build(0.2) { t, p in let v = tone(520 - 160 * p + 40 * sin(t * 160)); return (v > 0 ? 0.6 : -0.6) * sin(p * .pi) * (0.6 + 0.4 * sin(t * 700)) }
-        case .ding: return build(0.7) { t, _ in (sin(t * 2 * .pi * 1760) + 0.5 * sin(t * 2 * .pi * 4752)) * exp(-t * 8) * 0.6 }
-        case .swish: return build(0.3) { _, p in hiss(0.35) * sin(p * .pi) * 1.4 }
-        case .tick: return build(0.03) { t, _ in tone(2000) * exp(-t * 150) }
-        case .thud: return build(0.22) { t, _ in (tone(150 * exp(-t * 14) + 55) + hiss(0.1)) * exp(-t * 20) }
-        case .hum(let length): return build(length) { t, p in tone(190 + 45 * sin(t * 2 * .pi * 6)) * sin(p * .pi) * 0.7 }
-        case .note(let pitch, let length): return build(length) { t, p in (sin(t * 2 * .pi * pitch) + 0.3 * sin(t * 4 * .pi * pitch)) * pow(1 - p, 2) }
-        case .kick: return build(0.25) { t, _ in tone(130 * exp(-t * 22) + 45) * exp(-t * 14) * 1.3 }
-        case .hat: return build(0.14) { t, _ in let n = noise.next(); return (n - hiss(0.4)) * exp(-t * 34) }
-        case .crackle(let length): return build(length) { _, p in noise.next() > 0.985 ? noise.next() * (1 - p) * 2 : 0 }
-        case .snap: return build(0.09) { t, _ in (hiss(0.7) * 1.6 + tone(1300)) * exp(-t * 60) }
-        case .creak(let length): return build(length) { t, p in (hiss(0.05) * 2 + tone(60 + 12 * sin(t * 9)) * 0.6) * sin(p * .pi) }
-        case .groan(let pitch): return build(1.1) { t, p in let v = tone(pitch * (1.15 - 0.35 * p) + 6 * sin(t * 31)); return (tanh(v * 3) * (0.55 + 0.35 * sin(t * 9)) + hiss(0.08) * 0.8) * sin(p * .pi) * 0.7 }
-        case .roar: return build(1.3) { t, p in (tanh(tone(95 - 40 * p + 14 * sin(t * 60)) * 4) * 0.6 + hiss(0.15) * 1.8) * sin(pow(p, 0.6) * .pi) }
-        case .boing: return build(0.45) { t, p in tone(190 + 130 * sin(t * 34) * (1 - p) + 160 * p) * pow(1 - p, 1.5) * 0.9 }
-        case .splash: return build(0.5) { t, p in (hiss(0.3) * 1.3 + tone(300 + 500 * p) * 0.35) * pow(1 - p, 2) }
-        case .spooky(let length): return build(length) { t, p in tone(420 + 190 * sin(p * .pi) + 14 * sin(t * 36)) * sin(p * .pi) * 0.6 }
-        case .sparkle: return build(0.8) { t, p in let step = Double(Int(t / 0.08) % 6); return sin(t * 2 * .pi * (1320 + step * 330)) * pow(1 - p, 2) * 0.5 }
-        }
+        return mix.finished(loudest: 0.85, turnUp: false, wet: 16, limit: limit)
     }
 
-    /// The same hiss every time, from -1 to 1.
-    private struct Noise {
-        var state: UInt64 = 0x9E37_79B9_7F4A_7C15
-        mutating func next() -> Double {
-            state ^= state << 13; state ^= state >> 7; state ^= state << 17
-            return Double(state >> 11) / Double(1 << 52) - 1
+    /// One of each, to check that every recording exists.
+    static let everySound: [(String, [Take])] = ([.beep(660), .whoosh(1), .jet(2), .fire(1.7), .wind(3), .rain(3), .boom, .thunder, .pop, .quack, .bark, .ding, .swish, .tick, .thud, .step, .stomp, .punch, .tap, .hum(3), .saucer(3), .kick, .hat, .cymbal, .crackle(1), .snap, .crunch, .burp, .smash, .creak(1.4), .door, .groan(90), .roar, .trumpeting, .boing, .splash, .water(1.7), .spooky(2), .sparkle, .applause(3), .laugh(57)]
+        + [.harp, .musicBox, .celesta, .glockenspiel, .vibraphone, .bass, .steelDrums, .pizzicato, .horns].map { .note($0, 60, 0.5) }).map { ("\($0)", takes($0)) }
+
+    /// The recordings that make up each sound, all played together.
+    private static func takes(_ sound: Sound) -> [Take] {
+        func key(_ pitch: Double) -> Int { Int((69 + 12 * log2(pitch / 440)).rounded()) }
+        switch sound {
+        case .beep(let pitch): return [Take(.instrument(80, 8), key(pitch), held: 0.1, length: 0.3, loudness: 0.5)]
+        case .whoosh(let length): return [Take(.instrument(122, 3), 72, from: 0.1, length: length, loudness: 0.8, slide: 5, shape: .swell), Take(.instrument(119), 48, from: 0.2, length: length, loudness: 0.25, shape: .swell)]
+        case .jet(let length): return [Take(.instrument(125, 7), 60, held: 4, from: 0.8, length: length, shape: .swell), Take(.instrument(122, 3), 64, held: 4, from: 0.3, length: length, loudness: 0.6, shape: .swell)]
+        case .fire(let length): return [Take(.instrument(122, 3), 50, held: 4, from: 0.4, length: length, shape: .swell), Take(.instrument(122, 2), 62, length: length, loudness: 0.5, shape: .swell)]
+        case .wind(let length): return [Take(.instrument(122, 3), 58, held: 6, length: length, shape: .swell)]
+        case .rain(let length): return [Take(.instrument(122, 1), 60, held: 6, from: 0.2, length: length, shape: .swell)]
+        case .boom: return [Take(.instrument(127, 3), 57, length: 2.2), Take(.instrument(116), 40, length: 1.2, loudness: 0.7)]
+        case .thunder: return [Take(.instrument(122, 2), 57, from: 0, length: 3)]
+        case .pop: return [Take(.file("Pop"), length: 0.3)]
+        case .quack: return [Take(.instrument(109), 57, held: 0.11, length: 0.2, loudness: 0.7, slide: -3), Take(.instrument(68), 57, held: 0.11, length: 0.2, loudness: 0.5, slide: -3)]
+        case .bark: return [Take(.instrument(123, 1), 56, length: 0.5)]
+        case .ding: return [Take(.instrument(112), 84, length: 0.9, loudness: 0.7), Take(.kit(), 81, length: 0.8, loudness: 0.35)]
+        case .swish: return [Take(.instrument(119), 72, from: 0.15, length: 0.3, loudness: 0.5, shape: .swell), Take(.instrument(122, 3), 84, from: 0.05, length: 0.3, loudness: 0.5, slide: 7, shape: .swell)]
+        case .tick: return [Take(.instrument(121, 1), 60, length: 0.1)]
+        case .thud: return [Take(.instrument(116), 48, held: 0.1, length: 0.35), Take(.kit(), 36, length: 0.2, loudness: 0.5)]
+        case .step: return [Take(.kit(56), 56, length: 0.25)]
+        case .stomp: return [Take(.instrument(116), 38, length: 1.2), Take(.instrument(127, 3), 50, length: 0.7, loudness: 0.35, shape: .fade)]
+        case .punch: return [Take(.instrument(126, 3), 58, length: 0.4)]
+        case .tap: return [Take(.kit(), 77, length: 0.2), Take(.kit(), 37, length: 0.1, loudness: 0.5)]
+        case .hum(let length): return [Take(.instrument(91), 45, held: 5, length: length, shape: .swell)]
+        case .saucer(let length): return [Take(.instrument(125, 8), 60, held: 5, from: 0.3, length: length, shape: .swell)]
+        case .note(let instrument, let key, let length):
+            let program = switch instrument { case .harp: 46; case .musicBox: 10; case .celesta: 8; case .glockenspiel: 9; case .vibraphone: 11; case .bass: 33; case .steelDrums: 114; case .pizzicato: 45; case .horns: 60 }
+            return [Take(.instrument(program), key, held: length, length: length + 0.4)]
+        case .kick: return [Take(.kit(), 36, length: 0.3)]
+        case .hat: return [Take(.kit(), 42, length: 0.2)]
+        case .cymbal: return [Take(.kit(), 49, length: 1.2)]
+        case .crackle: return [72, 79, 84].map { Take(.instrument(127, 3), $0, length: 0.06, shape: .fade) }
+        case .snap: return [Take(.kit(), 39, length: 0.15), Take(.instrument(115, 8), 55, length: 0.1, loudness: 0.8)]
+        case .crunch: return [Take(.instrument(125, 4), 66, from: 0.02, length: 0.16, loudness: 0.8, shape: .fade), Take(.kit(), 31, length: 0.1, loudness: 0.5)]
+        case .burp: return [Take(.instrument(58), 34, held: 0.4, length: 0.5, slide: -4)]
+        case .smash: return [Take(.instrument(125, 4), 60, length: 1.3)]
+        case .creak(let length): return [Take(.instrument(124, 2), 55, length: length)]
+        case .door: return [Take(.instrument(124, 3), 55, length: 0.6)]
+        case .groan(let pitch): return [Take(.instrument(126, 1), 30 + Int((pitch - 70) / 6), length: 1.3, slide: -3, shape: .swell)]  // A laugh, slowed right down.
+        case .roar: return [Take(.instrument(126, 1), 30, length: 1.4, slide: -3, shape: .swell), Take(.instrument(123, 1), 27, length: 1.2, loudness: 0.8), Take(.instrument(122, 2), 50, length: 1.3, loudness: 0.3, shape: .swell)]
+        case .trumpeting: return [Take(.instrument(57, 1), 62, held: 0.8, length: 0.8, loudness: 0.7, slide: 2), Take(.instrument(61), 67, held: 0.8, length: 0.8, loudness: 0.35, slide: 2)]
+        case .boing: return [Take(.instrument(47), 45, length: 0.6, loudness: 0.9, slide: 14), Take(.kit(), 79, length: 0.3, loudness: 0.3)]
+        case .splash: return [Take(.instrument(122, 4), 60, length: 0.9, shape: .fade), Take(.instrument(122, 0), 74, from: 0.4, length: 0.5, loudness: 0.5, shape: .fade)]
+        case .water(let length): return [Take(.instrument(122, 4), 60, held: 5, length: length, shape: .swell), Take(.instrument(122, 0), 60, held: 5, from: 0.3, length: length, loudness: 0.7, shape: .swell)]
+        case .spooky(let length): return [Take(.instrument(52), 64, held: 4, length: length, slide: 1.5, shape: .swell), Take(.instrument(122, 3), 62, held: 4, length: length, loudness: 0.8, shape: .swell)]
+        case .sparkle: return [Take(.kit(), 84, length: 1, loudness: 0.8)]
+        case .applause(let length): return [Take(.kit(56), 58, held: 5, length: length, shape: .swell)]
+        case .laugh(let key): return [Take(.instrument(126, 1), key, length: 1.3)]
         }
     }
 }

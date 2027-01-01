@@ -1,89 +1,101 @@
 import Foundation
 
-/// A family of short sounds, made from notes rather than stored as recordings.
+/// A family of short sounds, played on real recorded instruments.
 public struct SoundSet: Sendable {
     public enum Cue: Int, CaseIterable, Sendable { case listening, heard, done, problem }
 
-    struct Note { var pitch: Double, start: Double, length: Double, loudness = 1.0, glide: Double? = nil, attack = 0.004 }
-    /// What gives an instrument its character: extra tones above the note, and how fast each fades.
-    typealias Overtone = (ratio: Double, loudness: Double, length: Double)
-    enum Wave { case sine, triangle, square }
+    struct Note { var key: Int, start: Double, loudness: Double }
+    /// Something that plays along with every note: an instrument moved up or down, or a noise that stays put.
+    enum Layer { case plays(Take.Source, up: Int = 0, Double = 1, held: Double = 0.5), noise(Take) }
 
     public let name: String, feel: String
-    let overtones: [Overtone], wave: Wave, cues: [[Note]]
+    let layers: [Layer], cues: [[Note]]
     public static let rate = 44_100.0
 
     public static func named(_ name: String) -> SoundSet? { all.first { $0.name == name } }
 
-    func samples(_ cue: Cue) -> [Double] {
-        let notes = cues[cue.rawValue], quiet = 0.0001
-        var result = [Double](repeating: 0, count: Int((notes.map { $0.start + $0.attack + $0.length }.max()! + 0.01) * Self.rate))
-        for note in notes {
-            for tone in overtones {
-                let peak = max(note.loudness * tone.loudness * 0.5, 0.0002), fade = note.length * tone.length
-                let first = Int(note.start * Self.rate), count = Int((note.attack + fade) * Self.rate)
-                var turn = 0.0
-                for i in 0..<count where first + i < result.count {
-                    let time = Double(i) / Self.rate
-                    let slide = min(time / (note.length * 0.8), 1)
-                    let pitch = note.pitch * tone.ratio * pow((note.glide ?? note.pitch) / note.pitch, slide)
-                    turn = (turn + pitch / Self.rate).truncatingRemainder(dividingBy: 1)
-                    let level = time < note.attack ? quiet * pow(peak / quiet, time / note.attack) : peak * pow(quiet / peak, (time - note.attack) / fade)
-                    let shape = switch wave {
-                    case .sine: sin(turn * 2 * .pi)
-                    case .triangle: 4 * abs((turn + 0.75).truncatingRemainder(dividingBy: 1) - 0.5) - 1
-                    case .square: turn < 0.5 ? 1.0 : -1.0
-                    }
-                    result[first + i] += shape * level * 0.45
+    /// Each `take` is played slightly differently, the way a person would.
+    func samples(_ cue: Cue, take: Int = 0) -> [Frame] {
+        var chance = Chance(take * 4 + cue.rawValue), mix = Mix()
+        for (i, note) in cues[cue.rawValue].enumerated() {
+            let start = i == 0 ? 0 : note.start + chance.next() * 0.006, loudness = note.loudness * (1 + chance.next() * 0.1)
+            let side = Double(note.key - 69) / 60 + chance.next() * 0.08
+            for layer in layers {
+                let sound = switch layer {
+                case .plays(.file(let name), let up, let level, _): Take(.file(name), loudness: level).samples(speed: pow(2, (Double(note.key + up - 60) + chance.next() * 0.3) / 12))
+                case .plays(let source, let up, let level, let held): Take(source, note.key + up, held: held, loudness: level).samples(speed: 1 + chance.next() * 0.0015)
+                case .noise(let take): take.samples(speed: 1 + chance.next() * 0.04)
                 }
+                mix.add(sound, at: start, loudness: loudness, side: side)
             }
         }
-        return result.map { min(max($0, -1), 1) }
+        return mix.finished(loudest: 0.42 * (cues[cue.rawValue].map(\.loudness).max() ?? 1), wet: 14, limit: cue == .listening ? 0.8 : 1.9)  // You speak right after the first one.
     }
 
     /// The sound as a WAV file.
-    public func wav(_ cue: Cue) -> Data { wavFile(samples(cue)) }
+    public func wav(_ cue: Cue, take: Int = 0) -> Data { wavFile(samples(cue, take: take)) }
 
-    private static func n(_ pitch: Double, _ start: Double, _ length: Double, _ loudness: Double = 1, to glide: Double? = nil, a attack: Double = 0.004) -> Note {
-        Note(pitch: pitch, start: start, length: length, loudness: loudness, glide: glide, attack: attack)
-    }
-    private static let pure: [Overtone] = [(1, 1, 1)], warm: [Overtone] = [(1, 1, 1), (1.005, 0.7, 1), (2, 0.2, 0.7)]
+    private static func n(_ key: Int, _ start: Double = 0, _ loudness: Double = 1) -> Note { Note(key: key, start: start, loudness: loudness) }
 
     public static let all: [SoundSet] = [
-        SoundSet(name: "Wooden taps", feel: "Warm marimba, short and tactile", overtones: [(1, 1, 1), (3.9, 0.3, 0.25)], wave: .sine, cues: [
-            [n(392, 0, 0.22), n(587, 0.08, 0.28)], [n(587, 0, 0.18, 0.8)],
-            [n(392, 0, 0.2), n(494, 0.07, 0.2), n(587, 0.14, 0.2), n(784, 0.21, 0.4)], [n(392, 0, 0.22), n(294, 0.12, 0.35)]]),
-        SoundSet(name: "Soft chime", feel: "Gentle and clear", overtones: [(1, 1, 1), (2, 0.25, 0.6)], wave: .sine, cues: [
-            [n(659, 0, 0.35), n(880, 0.09, 0.5)], [n(880, 0, 0.3, 0.7)],
-            [n(880, 0, 0.35, 0.8), n(1109, 0.08, 0.4, 0.8), n(1319, 0.16, 0.7)], [n(659, 0, 0.35), n(523, 0.14, 0.55)]]),
-        SoundSet(name: "Glass bell", feel: "Bright, delicate, long ring", overtones: [(1, 1, 1), (2.76, 0.45, 0.6), (5.4, 0.2, 0.35)], wave: .sine, cues: [
-            [n(1047, 0, 0.9, 0.8)], [n(1397, 0, 0.5, 0.5)],
-            [n(1047, 0, 0.7, 0.7), n(1568, 0.11, 1.2, 0.8)], [n(784, 0, 0.6, 0.8), n(622, 0.15, 0.9, 0.8)]]),
-        SoundSet(name: "Bubble pop", feel: "Playful little pops", overtones: pure, wave: .sine, cues: [
-            [n(380, 0, 0.11, to: 900)], [n(700, 0, 0.08, 0.8, to: 1200)],
-            [n(380, 0, 0.09, to: 800), n(520, 0.1, 0.12, to: 1300)], [n(600, 0, 0.13, to: 260), n(420, 0.14, 0.16, to: 180)]]),
-        SoundSet(name: "Power up", feel: "Sci-fi", overtones: warm, wave: .triangle, cues: [
-            [n(180, 0, 0.34, 0.9, to: 720, a: 0.04), n(1440, 0.24, 0.35, 0.25)], [n(720, 0, 0.16, 0.7, to: 960)],
-            [n(360, 0, 0.2, 0.8, to: 720), n(1080, 0.15, 0.5, 0.6), n(1440, 0.2, 0.6, 0.35)], [n(520, 0, 0.4, 0.9, to: 150, a: 0.02)]]),
-        SoundSet(name: "Warm glow", feel: "Soft and calm", overtones: warm, wave: .sine, cues: [
-            [n(294, 0, 0.7, 0.8, a: 0.07), n(440, 0.08, 0.8, 0.7, a: 0.07)], [n(440, 0, 0.45, 0.6, a: 0.04)],
-            [n(294, 0, 0.9, 0.6, a: 0.05), n(370, 0.06, 0.9, 0.6, a: 0.05), n(440, 0.12, 1.1, 0.6, a: 0.05)], [n(294, 0, 0.7, 0.7, a: 0.05), n(247, 0.15, 0.9, 0.7, a: 0.05)]]),
-        SoundSet(name: "Crisp click", feel: "Minimal, like a good keyboard", overtones: pure, wave: .sine, cues: [
-            [n(190, 0, 0.07, 1.2, to: 120), n(2100, 0, 0.025, 0.5)], [n(240, 0, 0.05, to: 170), n(2600, 0, 0.02, 0.4)],
-            [n(190, 0, 0.06, 1.1, to: 130), n(2100, 0, 0.02, 0.5), n(260, 0.09, 0.07, 1.2, to: 180), n(2800, 0.09, 0.025, 0.5)],
-            [n(130, 0, 0.1, 1.3, to: 80), n(130, 0.13, 0.12, 1.3, to: 70)]]),
-        SoundSet(name: "Arcade", feel: "Retro game blips", overtones: pure, wave: .square, cues: [
-            [n(523, 0, 0.07, 0.35), n(784, 0.07, 0.12, 0.35)], [n(988, 0, 0.07, 0.3)],
-            [n(523, 0, 0.07, 0.35), n(659, 0.07, 0.07, 0.35), n(784, 0.14, 0.07, 0.35), n(1047, 0.21, 0.2, 0.35)], [n(330, 0, 0.11, 0.35), n(247, 0.12, 0.22, 0.35)]]),
+        SoundSet(name: "Wooden taps", feel: "Warm marimba, short and tactile",
+                 layers: [.plays(.instrument(12)), .noise(Take(.kit(), 77, loudness: 0.14))], cues: [
+            [n(67), n(74, 0.09)], [n(74, 0, 0.7)], [n(67, 0, 0.8), n(71, 0.08, 0.8), n(74, 0.16, 0.85), n(79, 0.25)], [n(67, 0, 0.9), n(62, 0.14)]]),
+        SoundSet(name: "Soft chime", feel: "Gentle vibraphone",
+                 layers: [.plays(.instrument(11), held: 0.9), .plays(.instrument(8), 0.3)], cues: [
+            [n(76, 0, 0.8), n(81, 0.1)], [n(81, 0, 0.7)], [n(81, 0, 0.8), n(85, 0.09, 0.8), n(88, 0.18)], [n(76, 0, 0.9), n(72, 0.16)]]),
+        SoundSet(name: "Glass bell", feel: "Bright, delicate little bells",
+                 layers: [.plays(.instrument(9), up: -12), .plays(.instrument(112), 0.35), .plays(.instrument(11), 0.3, held: 1.2)], cues: [
+            [n(84, 0, 0.8)], [n(89, 0, 0.5)], [n(84, 0, 0.7), n(91, 0.12, 0.8)], [n(79, 0, 0.8), n(75, 0.16, 0.8)]]),
+        SoundSet(name: "Bubble pop", feel: "Playful little pops", layers: [.plays(.file("Pop"))], cues: [
+            [n(60), n(65, 0.1)], [n(67, 0, 0.8)], [n(58, 0, 0.8), n(63, 0.1, 0.9), n(70, 0.2)], [n(56), n(49, 0.15)]]),
+        SoundSet(name: "Power up", feel: "Sci-fi crystals",
+                 layers: [.plays(.instrument(98)), .plays(.instrument(38), up: -24, 0.35, held: 0.2)], cues: [
+            [n(69, 0, 0.8), n(81, 0.12, 0.9)], [n(76, 0, 0.7)], [n(69, 0, 0.8), n(76, 0.1, 0.8), n(81, 0.2)], [n(69, 0, 0.9), n(57, 0.16, 0.9)]]),
+        SoundSet(name: "Warm glow", feel: "Soft harp and electric piano",
+                 layers: [.plays(.instrument(4), held: 0.9), .plays(.instrument(46), 0.45, held: 0.9)], cues: [
+            [n(62, 0, 0.8), n(69, 0.1, 0.8)], [n(69, 0, 0.6)], [n(62, 0, 0.7), n(66, 0.09, 0.7), n(69, 0.18, 0.8)], [n(62, 0, 0.8), n(59, 0.17, 0.8)]]),
+        SoundSet(name: "Crisp click", feel: "Minimal, like a good keyboard", layers: [.plays(.kit())], cues: [
+            [n(37, 0, 0.9)], [n(75, 0, 0.5)], [n(37, 0, 0.8), n(76, 0.09, 0.9)], [n(77), n(77, 0.13, 0.8)]]),
+        SoundSet(name: "Arcade", feel: "Retro game blips, electronic on purpose", layers: [.plays(.instrument(80, 1), held: 0.06)], cues: [
+            [n(72, 0, 0.2), n(79, 0.07, 0.2)], [n(83, 0, 0.16)], [n(72, 0, 0.2), n(76, 0.07, 0.2), n(79, 0.14, 0.2), n(84, 0.21, 0.2)], [n(64, 0, 0.2), n(59, 0.12, 0.2)]]),
     ]
 }
 
+/// Lays sounds over each other.
+struct Mix {
+    private var frames: [Frame] = []
+
+    /// `side` is where it comes from, from -1 for left to 1 for right.
+    mutating func add(_ sound: [Float], at start: Double, loudness: Double, side: Double) {
+        let first = max(Int(start * SoundSet.rate), 0), angle = (min(max(side, -1), 1) + 1) * .pi / 4
+        let sides = Frame(Float(cos(angle)), Float(sin(angle))) * Float(loudness * 1.414)
+        if frames.count < first + sound.count { frames += [Frame](repeating: .zero, count: first + sound.count - frames.count) }
+        for (i, sample) in sound.enumerated() { frames[first + i] += sides * sample }
+    }
+
+    /// In a room, no louder than `loudest`, and fading to nothing by `limit` seconds.
+    func finished(loudest: Double, turnUp: Bool = true, wet: Float, limit: Double) -> [Frame] {
+        var result = Studio.shared.room(frames, wet: wet)
+        let peak = result.reduce(Float(0)) { max($0, $1.max(), -$1.min()) }
+        guard peak > 0 else { return [] }
+        let last = result.lastIndex { max($0.max(), -$0.min()) > peak * 0.004 } ?? 0
+        result = Array(result.prefix(min(last + 1, Int(limit * SoundSet.rate))))
+        let gain = Float(loudest) / peak, fade = min(Int(0.15 * SoundSet.rate), result.count)
+        for i in result.indices {
+            let left = result.count - 1 - i
+            result[i] *= (turnUp ? gain : min(gain, 1)) * (left < fade ? Float(left) / Float(fade) : 1)
+        }
+        return result
+    }
+}
+
 /// Turns a sound into a file that can be played.
-public func wavFile(_ samples: [Double]) -> Data {
+func wavFile(_ frames: [Frame]) -> Data {
     func bytes<T: FixedWidthInteger>(_ value: T) -> Data { withUnsafeBytes(of: value.littleEndian) { Data($0) } }
-    let size = UInt32(samples.count * 2), rate = UInt32(SoundSet.rate)
-    var file = Data("RIFF".utf8) + bytes(36 + size) + Data("WAVEfmt ".utf8) + bytes(UInt32(16)) + bytes(UInt16(1)) + bytes(UInt16(1))
-    file += bytes(rate) + bytes(rate * 2) + bytes(UInt16(2)) + bytes(UInt16(16)) + Data("data".utf8) + bytes(size)
-    file += samples.map { Int16($0 * 32_767).littleEndian }.withUnsafeBytes { Data($0) }
+    let size = UInt32(frames.count * 4), rate = UInt32(SoundSet.rate)
+    var file = Data("RIFF".utf8) + bytes(36 + size) + Data("WAVEfmt ".utf8) + bytes(UInt32(16)) + bytes(UInt16(1)) + bytes(UInt16(2))
+    file += bytes(rate) + bytes(rate * 4) + bytes(UInt16(4)) + bytes(UInt16(16)) + Data("data".utf8) + bytes(size)
+    file += frames.flatMap { [Int16($0.x * 32_767).littleEndian, Int16($0.y * 32_767).littleEndian] }.withUnsafeBytes { Data($0) }
     return file
 }
